@@ -765,6 +765,31 @@ footer {
     font-size: 1.075rem;
   }
 }
+.cover {
+  view-transition-class: photo;
+}
+::view-transition-image-pair(.photo) {
+  overflow: clip;
+}
+:root:has(.story:not(.preview), .preview.active)::view-transition-old(.photo),
+:root:not(:has(.story:not(.preview), .preview.active))::view-transition-new(.photo) {
+  display: none;
+}
+:root:has(.story:not(.preview), .preview.active)::view-transition-new(.photo) {
+  animation: colorize 480ms both;
+}
+:root:not(:has(.story:not(.preview), .preview.active))::view-transition-old(.photo) {
+  animation: colorize 480ms reverse both;
+}
+@keyframes colorize {
+  0%,
+  45% {
+    filter: grayscale(1) sepia(0.65);
+  }
+  100% {
+    filter: none;
+  }
+}
 @view-transition {
   navigation: auto;
 }
