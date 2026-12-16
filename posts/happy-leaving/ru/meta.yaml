@@ -1,0 +1,3 @@
+tags: [React, Tailwind CSS, Vite]
+description: "Почему CSS не успевает показать уход элемента и как мы научили React ждать ещё 200 миллисекунд."
+cover: cover.jpg

@@ -1,0 +1,7 @@
+~version: "2.1"
+?exists: //article[@id="post-body"]
+title: //h1[@id="post-title"]
+author: //meta[@name="author"]/@content
+site_name: //meta[@property="og:site_name"]/@content
+description: //meta[@name="description"]/@content
+body: //article[@id="post-body"]

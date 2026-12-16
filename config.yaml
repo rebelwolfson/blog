@@ -1,0 +1,5 @@
+name: devlog
+author: Dan Mironenko
+baseUrl: ""
+ivHash: ""
+intro: "Мне не хватало одного слова в Tailwind. Я написал библиотеку. А пока объяснял, зачем она мне, завёл ещё и блог."
