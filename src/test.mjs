@@ -7,11 +7,12 @@ import { execFileSync } from 'node:child_process'
 import { parseHTML } from 'linkedom'
 import { parse } from 'yaml'
 import MarkdownIt from 'markdown-it'
+import { life } from './life.mjs'
 
 const read = (f) => fs.readFileSync(f, 'utf8')
 const doc = (f) => parseHTML(read(f)).document
 const sourceFiles = Array.from(fs.globSync('posts/*/*/index.md'))
-const md = new MarkdownIt()
+const md = new MarkdownIt().use(life)
 const index = doc('dist/index.html')
 const template = read('instant-view.txt')
 
@@ -43,9 +44,23 @@ for (const filename of sourceFiles) {
     assert.equal(article.querySelectorAll('tr').length, count('tr_open'))
     assert.equal(
       article.querySelectorAll('p').length,
-      tokens.filter((t) => t.type === 'paragraph_open' && !t.hidden).length,
+      tokens.filter((t) => t.type === 'paragraph_open' && t.tag === 'p' && !t.hidden).length,
     )
-    assert.equal(website.querySelector('nav,aside,details'), null)
+    assert.equal(website.querySelector('nav,aside,details:not(.life),.proof-life'), null)
+    const notes = [...article.querySelectorAll('details.life')]
+    assert.equal(notes.length, count('life_heading'))
+    for (const note of notes) {
+      assert.equal(note.hasAttribute('open'), false)
+      assert.equal(note.firstElementChild.tagName, 'SUMMARY')
+      assert.equal(note.querySelector('summary strong').textContent, 'На минуточку,')
+      assert.ok(note.querySelector('p'))
+    }
+    for (const img of article.querySelectorAll('details.life img')) {
+      assert.ok(fs.existsSync('dist/' + locale + '/' + slug + '/' + img.getAttribute('src')))
+    }
+    for (const img of offline.querySelectorAll('details.life img')) {
+      assert.match(img.getAttribute('src'), /^data:image\//)
+    }
     assert.ok(website.querySelector('a.back').getAttribute('href').startsWith('../../'))
     assert.equal(article.querySelectorAll('h2[id]').length, article.querySelectorAll('h2').length)
     assert.equal(offline.querySelector('script[src],link[rel=stylesheet]'), null)
@@ -70,8 +85,11 @@ test('Сборка поддерживает подкаталог и создаё
   fs.writeFileSync(file('config.yaml'), 'name: test\nauthor: Test\n')
   fs.mkdirSync(file('posts/example/en'), { recursive: true })
   fs.writeFileSync(file('posts/example/en/index.md'), '# A & B\n\nHello!\n')
-  fs.writeFileSync(file('posts/example/en/meta.yaml'), 'cover: test.jpg')
-  fs.writeFileSync(file('posts/example/en/test.jpg'), 'fixture')
+  fs.writeFileSync(
+    file('posts/example/en/meta.yaml'),
+    'cover: test.jpg\ntags: [React, CSS, JS]\ndescription: Hello world',
+  )
+  fs.copyFileSync('posts/happy-leaving/ru/cover.jpg', file('posts/example/en/test.jpg'))
   fs.symlinkSync(path.resolve('node_modules'), file('node_modules'), 'junction')
   function run(SITE_URL, IV_RHASH, GOATCOUNTER_CODE = '') {
     execFileSync(process.execPath, ['src/build.mjs'], {
@@ -85,7 +103,8 @@ test('Сборка поддерживает подкаталог и создаё
   const url = base + '/en/example/'
   assert.deepEqual(run(base, ''), { url, instant_view: null, discussion: null })
   assert.equal(doc(file('dist/en/example/index.html')).querySelector('[data-goatcounter]'), null)
-  fs.appendFileSync(file('posts/example/en/meta.yaml'), '\ndiscussion: https://t.me/testblog/12')
+  assert.equal(doc(file('dist/en/example/index.html')).querySelector('.talk,.end'), null)
+  fs.writeFileSync(file('posts/example/en/manifest.yaml'), '\ndiscussion: https://t.me/testblog/12')
   const result = run(base, 'demo123', 'demo')
   assert.ok(fs.existsSync(file('dist/assets/ubuntu-latin-400-normal.woff2')))
   assert.equal(result.url, url)
@@ -98,7 +117,8 @@ test('Сборка поддерживает подкаталог и создаё
     'https://demo.goatcounter.com/count',
   )
   assert.equal(page.querySelector('.end a').href, 'https://t.me/testblog/12')
-  assert.equal(page.querySelectorAll('.end a')[1].getAttribute('href'), result.instant_view)
+  assert.equal(page.querySelector('.headline .host').href, result.discussion)
+  assert.equal(page.querySelectorAll('.host').length, 2)
   assert.equal(page.querySelector('link[rel=canonical]').getAttribute('href'), url)
   assert.equal(page.querySelector('h1').textContent, 'A & B')
   const href = doc(file('dist/index.html')).querySelector('a.entry').getAttribute('href')
@@ -108,7 +128,7 @@ test('Сборка поддерживает подкаталог и создаё
 for (const font of ['ubuntu']) {
   test('Автономный блог · ' + font + ' · открывается каждая статья', () => {
     const preview = doc('out/devlog.html')
-    assert.equal(preview.querySelector('nav, aside, details, script[src], link[rel=stylesheet]'), null)
+    assert.equal(preview.querySelector('nav, aside, details:not(.life), script[src], link[rel=stylesheet]'), null)
     assert.equal(preview.documentElement.getAttribute('data-font'), font)
     assert.match(preview.querySelector('style').textContent, /data:font\/woff2;base64,/)
     const entries = Array.from(preview.querySelectorAll('a.entry'))
@@ -123,3 +143,141 @@ for (const font of ['ubuntu']) {
     assert.equal(ids.length, new Set(ids).size)
   })
 }
+
+test('dev.on.land · векторный знак, оглавление и непрерывность перехода', () => {
+  const page = doc('out/devlog.html')
+  assert.equal(page.querySelector('.brand svg').getAttribute('aria-label'), 'dev.on.land')
+  assert.equal(page.querySelector('.feed blockquote,.feed h1,.proof-life'), null)
+  for (const story of page.querySelectorAll('.story')) {
+    for (const heading of story.querySelectorAll('h1,h2,h3,h4,h5,h6')) assert.ok(heading.id)
+    assert.ok(story.querySelector('.story-head .reading-line'))
+  }
+  for (const tile of page.querySelectorAll('.entry')) {
+    const story = page.querySelector(tile.getAttribute('href'))
+    for (const [from, to] of [
+      ['.cover', '.cover'],
+      ['h2', 'h1'],
+      ['b', 'b'],
+    ]) {
+      const style = tile.querySelector(from).getAttribute('style')
+      assert.match(style, /view-transition-name:/)
+      assert.equal(story.querySelector(to).getAttribute('style'), style)
+    }
+  }
+})
+
+test('Обычная цитата и пример кода не становятся вставками', () => {
+  const ordinary = '> Полка у меня есть.\n\n```md\n> [!LIFE] Тест\n```'
+  assert.equal(md.render(ordinary), new MarkdownIt().render(ordinary))
+  const example = '> [!LIFE] Полка\n>\n> Угол.\n\n'
+  assert.equal(md.render(example + ordinary).replace(/<details[\s\S]*?<\/details>\n/, ''), md.render(ordinary))
+  assert.throws(() => md.render('> [!LIFE] Одна фраза'))
+  assert.throws(() => md.render('> [!LIFE] Подпись\n>\n> ![a](../file.jpg)'), /каталоге статьи/)
+})
+
+test('Заголовок и текст «На минуточку,» видны и без расширения Markdown', () => {
+  const example = '> **На минуточку,** у нас шесть котят.\n>\n> Убираться пошёл я.'
+  const plain = new MarkdownIt().render(example)
+  const rendered = md.render(example)
+  assert.match(plain, /<blockquote>/)
+  assert.match(rendered, /<details class="life not-prose"/)
+  for (const html of [plain, rendered]) {
+    assert.ok(html.includes('<strong>На минуточку,</strong> у нас шесть котят.'))
+    assert.ok(html.includes('<p>Убираться пошёл я.</p>'))
+  }
+})
+
+test('Ссылки и три состояния темы доступны на главной и в статье', () => {
+  for (const page of [index, doc('out/devlog.html'), doc('out/happy-leaving-ru.html')]) {
+    const buttons = [...page.querySelectorAll('.masthead .actions .square')]
+    assert.equal(buttons.length, 3)
+    assert.equal(buttons[0].getAttribute('href'), 'https://github.com/rebelwolfson')
+    assert.equal(buttons[1].getAttribute('href'), 'https://t.me/devonmyland')
+    assert.ok(buttons[2].matches('button.theme'))
+    for (const action of buttons) assert.ok(action.getAttribute('aria-label'))
+    assert.equal(buttons[2].querySelectorAll('svg path').length, 3)
+  }
+})
+
+import { catalog, match, poll, propose } from './telegram.mjs'
+import { validatePost } from './validate.mjs'
+const channel = 'devonmyland'
+const articles = catalog('https://example.org/blog/', 'testHash', ['posts/hello/ru/index.md'])
+const [direct, instant] = [...articles.keys()]
+const event = (url, id = 45) => ({
+  update_id: id,
+  channel_post: {
+    message_id: id,
+    chat: { type: 'channel', username: channel },
+    text: '🚂 ' + url,
+    entities: [{ type: 'url', offset: 3, length: url.length }],
+  },
+})
+test('Совпадают только точные адреса Pages и Instant View из нужного канала', () => {
+  const [hit] = match(event(direct), channel, articles)
+  assert.equal(hit.discussion, 'https://t.me/devonmyland/45')
+  assert.equal(hit.path, 'posts/hello/ru/manifest.yaml')
+  const edited = {
+    edited_channel_post: {
+      ...event('').channel_post,
+      caption: 'Читать',
+      caption_entities: [{ type: 'text_link', url: instant }],
+    },
+  }
+  assert.deepEqual(match(edited, channel, articles), [hit])
+  for (const url of [
+    direct + '?tracking=1',
+    direct + 'other',
+    direct.slice(0, -1),
+    instant + 'bad',
+    'https://example.org/',
+  ])
+    assert.deepEqual(match(event(url), channel, articles), [])
+  assert.deepEqual(match(event(direct), 'someoneelse', articles), [])
+  assert.deepEqual(match({ message: event(direct).channel_post }, channel, articles), [])
+})
+test('Повторная доставка и сбой до подтверждения очереди', async () => {
+  const offsets = [],
+    result = []
+  const updates = async (offset) => {
+    offsets.push(offset)
+    return offset ? [] : [event(direct), event(instant, 46)]
+  }
+  await assert.rejects(
+    poll(updates, channel, articles, async () => {
+      throw Error('offline')
+    }),
+  )
+  assert.deepEqual(offsets, [undefined])
+  await poll(updates, channel, articles, (item) => result.push(item))
+  assert.deepEqual(offsets, [undefined, undefined, 47])
+  assert.equal(result.length, 1)
+})
+test('Бот предлагает ровно один файл через PR и не меняет main', async () => {
+  const calls = []
+  let exists = false
+  async function api(endpoint, data) {
+    calls.push({ endpoint, data })
+    if (endpoint.startsWith('pulls?')) return exists ? [{}] : []
+    if (endpoint.startsWith('git/ref/')) return null
+    if (endpoint === 'pulls') exists = true
+    return { tree: { sha: 'base' }, sha: 'generated', html_url: 'mock PR' }
+  }
+  const [item] = match(event(direct), channel, articles)
+  for (let n = 0; n < 2; n++) await propose(item, api, { GITHUB_REPOSITORY: 'owner/blog', GITHUB_SHA: 'main-commit' })
+  assert.deepEqual(
+    calls.filter((c) => c.data).map((c) => c.endpoint),
+    ['git/trees', 'git/commits', 'git/refs', 'pulls'],
+  )
+  assert.deepEqual(calls.find((c) => c.endpoint === 'git/trees').data.tree, [
+    { path: item.path, type: 'blob', mode: '100644', content: 'discussion: ' + item.discussion + '\n' },
+  ])
+  assert.match(calls.find((c) => c.endpoint === 'git/refs').data.ref, /^refs\/heads\/discussion\//)
+  assert.equal(calls.find((c) => c.endpoint === 'pulls').data.base, 'main')
+})
+test('Нет встроенного текста на главной, проверяются ключевые слова и заголовок изображения', () => {
+  assert.equal(index.querySelector('article,.prose pre,.lab'), null)
+  const meta = { cover: 'test.jpg', description: 'test', tags: ['React', 'JS', 'CSS'] }
+  assert.throws(() => validatePost('demo', 'text', meta, Buffer.alloc(100)), /Обложка/)
+  assert.throws(() => validatePost('demo', 'text', { ...meta, tags: ['A', 'a', 'B'] }, Buffer.alloc(100)), /ключевых/)
+})

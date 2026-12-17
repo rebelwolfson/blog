@@ -1,0 +1,273 @@
+/* Devon Land */
+.brand {
+  --dl-ink: #192e27;
+  --dl-sun: #ffbf00;
+  color: var(--dl-ink);
+  gap: 0.33em;
+  font:
+    700 clamp(1.65rem, 2.7vw, 2.38rem) / 1 Ubuntu,
+    sans-serif;
+  letter-spacing: -0.052em;
+}
+[data-theme='dark'] .brand {
+  --dl-ink: #faf9ef;
+}
+.brand svg {
+  display: block;
+  width: auto;
+  height: 1.36em;
+  flex: none;
+}
+.masthead.shell {
+  height: clamp(94px, 9vw, 126px);
+}
+.caption small,
+.caption span,
+.headline small {
+  font:
+    700 0.88rem/1.35 Ubuntu,
+    sans-serif;
+  letter-spacing: 0;
+}
+.caption h2,
+.headline h1,
+.snippet .cap,
+.snippet .cap button {
+  font-family: Ubuntu, sans-serif;
+}
+.caption h2,
+.headline h1 {
+  text-shadow: 0 1px 9px #0005;
+}
+.caption {
+  background: #151412ee;
+}
+.caption span b,
+.headline small b {
+  font: inherit;
+}
+.entry:hover .caption {
+  background: #151412ee;
+}
+.story-head {
+  overflow: clip;
+  isolation: auto;
+}
+.story-head::before {
+  z-index: 0;
+  background: linear-gradient(90deg, rgba(8, 10, 9, 0.91), rgba(8, 10, 9, 0.5) 39%, transparent 86%);
+}
+.story-head .cover {
+  z-index: 0;
+}
+.story-head::before {
+  z-index: 1;
+}
+.headline,
+.story-head .back {
+  position: relative;
+  z-index: 2;
+}
+.story-head .back {
+  margin: 0;
+  transition: background 0.22s;
+}
+main.shell {
+  position: relative;
+  isolation: isolate;
+}
+main.journey {
+  --time: 720ms;
+  --ease: cubic-bezier(0.44, 0, 0.18, 1);
+  overflow: clip;
+}
+.journey .preview.active ~ .feed {
+  display: grid;
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .journey .preview.active ~ .feed {
+    display: flex;
+  }
+}
+.visited .feed :is(blockquote p cite) {
+  animation: none;
+}
+.journey .entry.chosen,
+.journey .story-head {
+  background: none;
+  overflow: visible;
+}
+.journey .chosen .cover,
+.journey .story-head .cover,
+.journey .chosen :is(b, h2) {
+  visibility: hidden;
+}
+.journey .preview.active .story-head {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+}
+.journey .back {
+  pointer-events: auto;
+}
+.journey .headline {
+  position: static;
+}
+.journey .frame {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--box);
+  pointer-events: none;
+  z-index: 0;
+  clip-path: var(--crop);
+  overflow: hidden;
+}
+.frame img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  max-width: none;
+  transform: var(--tile);
+  filter: grayscale(1) sepia(0.65);
+}
+.journey.open .frame {
+  clip-path: inset(0 0 calc(100% - 160px) 0);
+}
+.journey.open .frame img {
+  transform: var(--banner);
+  filter: grayscale(0) sepia(0);
+}
+.journey .headline :is(h1, b) {
+  transform-origin: 0 0;
+  transform: var(--from);
+  will-change: transform;
+}
+.journey.open .headline :is(h1, b) {
+  transform: translate(0px, 0px) scale(1, 1);
+}
+.journey .story-head:before {
+  display: none;
+}
+.journey .frame:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(8, 10, 9, 0.91), rgba(8, 10, 9, 0.5) 39%, transparent 86%);
+  opacity: 0;
+  transform: translateX(-12%);
+}
+.journey.open .frame:after {
+  opacity: 1;
+  transform: translateX(0);
+}
+.journey .back {
+  opacity: 0;
+  transform: translateX(86px);
+}
+.journey.open .back {
+  opacity: 1;
+  transform: translateX(0);
+}
+.journey .prose,
+.journey .end,
+.journey + footer {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.journey.open .prose,
+.journey.open .end,
+.journey.open + footer {
+  opacity: 1;
+  transform: translateY(0);
+}
+.journey.open .feed :is(li:not(.current), .caption, h1) {
+  opacity: 0;
+}
+/* Keep the destination of the flying labels fixed while the caption fades. */
+.journey.play .frame {
+  transition: clip-path var(--time) var(--ease);
+}
+.journey.play .frame img {
+  transition:
+    transform var(--time) var(--ease),
+    filter 500ms ease;
+}
+.journey.play.open .frame img {
+  transition-delay: 0ms, 175ms;
+}
+.journey.play .headline :is(h1, b) {
+  transition: transform var(--time) var(--ease);
+}
+.journey.play .frame:after {
+  transition:
+    opacity 380ms ease 90ms,
+    transform 455ms ease;
+}
+.journey.play.open .frame:after {
+  transition-delay: 230ms;
+}
+.journey.play .back {
+  transition:
+    transform 245ms cubic-bezier(0.5, 0, 0.8, 0.42),
+    opacity 180ms ease;
+}
+.journey.play.open .back {
+  transition:
+    transform 325ms cubic-bezier(0.2, 0.8, 0.2, 1) 385ms,
+    opacity 270ms ease 385ms;
+}
+.journey.play :is(.prose, .end),
+.journey.play + footer {
+  transition:
+    opacity 165ms ease,
+    transform 200ms ease;
+}
+.journey.play.open :is(.prose, .end),
+.journey.play.open + footer {
+  transition:
+    opacity 255ms ease 450ms,
+    transform 280ms ease 425ms;
+}
+.journey.play .feed :is(li:not(.current), .caption, h1) {
+  transition: opacity 200ms ease 510ms;
+}
+.journey.play.open .feed :is(li:not(.current), .caption, h1) {
+  transition: opacity 165ms ease;
+}
+.journey + footer {
+  visibility: hidden;
+}
+main.visited:not(.journey):has(.feed):not(:has(.active)) + footer {
+  animation: foot-in 0.26s both;
+}
+@keyframes foot-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.entry,
+.story-head {
+  overflow: clip;
+}
+.cover.fitted {
+  height: auto;
+  width: auto;
+  max-width: none;
+  transform-origin: 0 0;
+  transform: var(--fit);
+  object-fit: fill;
+}
+.journey .headline h1 {
+  text-rendering: geometricPrecision;
+}

@@ -1,0 +1,37 @@
+name: Telegram discussion
+on:
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview matches without opening a PR or confirming updates
+        type: boolean
+        default: true
+permissions: {}
+concurrency:
+  group: telegram-discussions
+  cancel-in-progress: false
+jobs:
+  watch:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.TELEGRAM_WATCH == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node src/telegram.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
+          SITE_URL: https://rebelwolfson.github.io/blog/
+          IV_RHASH: ${{ vars.IV_RHASH }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}

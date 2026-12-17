@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="var(--dl-ink,#152b24)" role="img" aria-label="dev.on.land">
+  <path d="M3 25 32 3l29 22-5 6-24-18L8 31z"/>
+  <path d="M9 35l23-17 23 17v15H9z"/>
+  <path d="M6 54h52v7H6z"/>
+  <path fill="var(--dl-sun,#ffc400)" d="M18 35h7v10h-7zm10.5 0h7v10h-7zM39 35h7v10h-7z"/>
+</svg>

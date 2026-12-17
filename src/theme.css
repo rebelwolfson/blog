@@ -130,22 +130,6 @@ pre:focus-visible,
   color: var(--accent-hover);
   border-color: color-mix(in srgb, var(--accent), transparent 74%);
 }
-.theme svg:last-child,
-[data-theme='dark'] .theme svg:first-child {
-  display: none;
-}
-[data-theme='dark'] .theme svg:last-child {
-  display: block;
-}
-#progress {
-  height: 2px;
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 5;
-  transform: scaleX(0);
-  transform-origin: left;
-  background: var(--accent-hover);
-}
 main.shell {
   margin-block: 8rem 8.5rem;
   flex: 1;
@@ -181,13 +165,6 @@ h1 {
 :root:not(.interactive) .preview:target ~ .feed {
   display: none;
 }
-.prose {
-  font-size: var(--body);
-  line-height: 1.62;
-  margin-top: 2.1rem;
-  overflow-wrap: anywhere;
-}
-.prose a,
 .end a {
   color: var(--accent);
   font-weight: var(--strong);
@@ -196,33 +173,9 @@ h1 {
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
 }
-.prose a:hover,
+
 .end a:hover {
   text-decoration-color: currentColor;
-}
-.prose :is(p, ul, ol, blockquote) {
-  margin-bottom: 1.45em;
-}
-.prose h2,
-.prose h3 {
-  margin: 2.1em 0 0.76em;
-  letter-spacing: -0.035em;
-  font-size: 1.93rem;
-  line-height: 1.19;
-  text-wrap: pretty;
-}
-.prose h3 {
-  font-size: 1.48rem;
-  line-height: 1.25;
-}
-.prose :is(ul, ol) {
-  padding-left: 1.35em;
-}
-.prose li {
-  margin: 0.48em 0;
-}
-.prose li::marker {
-  color: var(--accent);
 }
 .prose pre,
 .prose code {
@@ -423,16 +376,6 @@ footer {
     line-height: 1.12;
     letter-spacing: -0.043em;
   }
-  .prose {
-    margin-top: 2rem;
-    line-height: 1.56;
-  }
-  .prose h2 {
-    font-size: 1.65rem;
-  }
-  .prose h3 {
-    font-size: 1.36rem;
-  }
   pre,
   .snippet {
     font-size: 0.97rem;
@@ -537,29 +480,10 @@ footer {
     letter-spacing: -0.06em;
     color: var(--ink);
   }
-  .by {
-    margin-left: auto;
-    font-size: 0.95rem;
-  }
-  .by:hover {
-    text-decoration: underline;
-  }
-  main.shell {
-    margin: 0 auto 4rem;
-  }
   .feed {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
-  }
-  .feed h1 {
-    grid-column: 1/-1;
-    background: #ffca05;
-    color: #171510;
-    font-size: 1rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 16px 22px;
   }
   .feed ol {
     display: contents;
@@ -637,31 +561,6 @@ footer {
   .entry:hover svg {
     translate: 5px;
   }
-  .feed blockquote {
-    grid-column: 3;
-    grid-row: 2;
-    margin: 0;
-    background: #ffca05;
-    color: #171510;
-    padding: clamp(20px, 3vw, 54px);
-    font-size: clamp(1.28rem, 2.1vw, 2.2rem);
-    line-height: 1.23;
-    letter-spacing: -0.035em;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 20px;
-  }
-  .feed blockquote:before {
-    content: '“';
-    font: 700 5rem/0.55 Ubuntu;
-  }
-  cite {
-    font:
-      700 1rem 'Ubuntu Mono',
-      monospace;
-    letter-spacing: 0;
-  }
   .story-head {
     height: 160px;
     align-items: center;
@@ -681,7 +580,6 @@ footer {
     font-size: clamp(1.75rem, 4vw, 3.8rem);
     margin-top: 5px;
   }
-  .prose,
   .end {
     max-width: 74ch;
     margin-inline: auto;
@@ -744,9 +642,7 @@ footer {
   .masthead {
     gap: 10px;
   }
-  .by {
-    font-size: 0.8rem;
-  }
+
   .brand {
     font-size: 1.7rem;
     gap: 7px;
@@ -761,69 +657,274 @@ footer {
   .story-head {
     padding: 14px;
   }
-  .prose {
-    font-size: 1.075rem;
-  }
 }
-.cover {
-  view-transition-class: photo;
-}
-::view-transition-image-pair(.photo) {
-  overflow: clip;
-}
-:root:has(.story:not(.preview), .preview.active)::view-transition-old(.photo),
-:root:not(:has(.story:not(.preview), .preview.active))::view-transition-new(.photo) {
-  display: none;
-}
-:root:has(.story:not(.preview), .preview.active)::view-transition-new(.photo) {
-  animation: colorize 480ms both;
-}
-:root:not(:has(.story:not(.preview), .preview.active))::view-transition-old(.photo) {
-  animation: colorize 480ms reverse both;
-}
-@keyframes colorize {
-  0%,
-  45% {
-    filter: grayscale(1) sepia(0.65);
-  }
-  100% {
-    filter: none;
-  }
-}
-@view-transition {
-  navigation: auto;
-}
-::view-transition-group(*) {
-  animation-duration: 480ms;
-  animation-timing-function: cubic-bezier(0.22, 0.7, 0.2, 1);
-}
-::view-transition-old(*),
-::view-transition-new(*) {
-  height: 100%;
-  width: 100%;
-  object-fit: cover;
-  object-position: 70% 53%;
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  object-position: top;
+.brand svg {
+  display: block;
+  width: clamp(113px, 11vw, 156px);
   height: auto;
 }
-:root:has(.story:not(.preview), .preview.active)::view-transition-new(root) {
-  animation: reveal 0.24s 0.36s both;
+.masthead.shell {
+  height: clamp(102px, 11vw, 148px);
 }
-@keyframes reveal {
-  from {
-    opacity: 0;
+[data-theme='dark'] .brand {
+  --devon: #faf7ed;
+  --land: #89d0a6;
+}
+.prose,
+.end {
+  max-width: 68ch;
+  margin-inline: auto;
+  font-size: clamp(1rem, 0.96rem + 0.13vw, 1.0625rem);
+}
+.prose {
+  --tw-prose-body: var(--ink);
+  --tw-prose-headings: var(--ink);
+  --tw-prose-links: var(--accent);
+  --tw-prose-bold: var(--ink);
+  --tw-prose-bullets: var(--accent);
+  --tw-prose-counters: var(--text);
+  --tw-prose-quotes: var(--ink);
+  --tw-prose-quote-borders: var(--accent);
+  --tw-prose-th-borders: var(--edge);
+  --tw-prose-td-borders: var(--edge);
+  --tw-prose-pre-bg: var(--code);
+  font-weight: 300;
+  margin-top: clamp(1.6rem, 3vw, 3rem);
+  overflow-wrap: anywhere;
+}
+.prose a {
+  font-weight: 400;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  text-decoration-color: color-mix(in srgb, var(--accent), transparent 65%);
+}
+.prose a:hover {
+  text-decoration-color: currentColor;
+}
+.prose code::before,
+.prose code::after {
+  content: none;
+}
+.prose :is(h2, h3) {
+  letter-spacing: -0.03em;
+  text-wrap: pretty;
+}
+.prose :is(code, pre) {
+  font-weight: 400;
+}
+.prose code {
+  font-size: 1em;
+  background: var(--edge);
+  padding: 0.08em 0.25em;
+}
+.prose pre {
+  color: #ebebee;
+  font-size: 1rem;
+}
+.prose .snippet {
+  margin-block: 1.7em;
+  border-radius: 10px;
+  font-size: 1rem;
+}
+.prose .snippet pre {
+  background: none;
+  margin: 0;
+}
+.prose .table table {
+  margin-block: 0;
+}
+.prose .table :is(th, td) {
+  padding: 0.78em 0.58em;
+}
+.caption h2,
+.headline h1,
+.caption b,
+.headline b {
+  width: fit-content;
+  max-width: 100%;
+  display: block;
+  view-transition-class: label;
+  letter-spacing: -0.043em;
+  line-height: 1.08;
+}
+.caption b,
+.headline b {
+  display: inline-block;
+  letter-spacing: 0;
+  font: inherit;
+}
+.caption {
+  view-transition-class: summary;
+}
+.caption h2,
+.headline h1 {
+  text-shadow: 0 1px 9px #0005;
+}
+.headline {
+  min-width: 0;
+}
+.story-head:before {
+  background: linear-gradient(90deg, #090a0be6, transparent 85%);
+}
+@media screen {
+  main.shell {
+    margin: 0 auto 3.75rem;
   }
-  to {
-    opacity: 1;
+  .masthead {
+    view-transition-name: masthead;
+  }
+  .headline h1 {
+    margin: 0 0 10px;
+  }
+  .headline small {
+    display: block;
+  }
+}/* Лирические отступления. Нативное раскрытие без скриптов. */
+.life {
+  --note-ink: #795116;
+  --note-tint: #fcf8ef;
+  --note-line: #e8d6b1;
+  --note-spine: #d3a64a;
+  color: var(--ink);
+  margin: 2em 0;
+  background: var(--note-tint);
+  border-left: 3px solid var(--note-spine);
+  scroll-margin-block-start: 5rem;
+  font:
+    400 1rem/1.67 Ubuntu,
+    sans-serif;
+}
+[data-theme='dark'] .life {
+  --note-ink: #ebc57e;
+  --note-tint: #28251f;
+  --note-line: #514630;
+  --note-spine: #cba051;
+}
+.life summary {
+  list-style: none;
+  display: flex;
+  gap: 0.88rem;
+  align-items: center;
+  padding: 0.94rem 1.24rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.life summary::-webkit-details-marker {
+  display: none;
+}
+.life summary strong {
+  font:
+    700 0.94rem/1.25 Ubuntu, sans-serif;
+  color: var(--note-ink);
+  white-space: nowrap;
+}
+.life summary span {
+  flex: 1;
+}
+.life summary::after {
+  content: '';
+  display: block;
+  width: 0.48rem;
+  height: 0.48rem;
+  border: solid currentColor;
+  border-width: 0 1.7px 1.7px 0;
+  color: var(--note-ink);
+  transform: rotate(45deg) translate(-2px, -2px);
+  margin-left: 0.15rem;
+}
+.life[open] summary::after {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+.life[open] summary {
+  box-shadow: 0 1px var(--note-line);
+}
+.life summary:hover {
+  background: color-mix(in srgb, var(--note-spine) 9%, transparent);
+}
+.life summary:focus-visible {
+  outline: 2px solid var(--note-ink);
+  outline-offset: 3px;
+}
+.life[open] {
+  padding-bottom: 1.28rem;
+}
+.prose .life p {
+  font-size: 1em;
+  font-weight: 300;
+  line-height: 1.65;
+  margin: 1.05rem 1.3rem 0;
+}
+.life p img {
+  width: 100%;
+  margin: 1.1rem auto 1.3rem;
+  height: auto;
+  display: block;
+}
+.life[hidden],
+.proof-life[hidden] {
+  display: none;
+}
+.proof-life {
+  display: flex;
+  align-items: center;
+  gap: 0.52rem;
+  color: var(--text);
+  max-width: 68ch;
+  font-size: clamp(1rem, 0.96rem + 0.13vw, 1.0625rem);
+  margin: 1.1rem auto 0;
+}
+.proof-life + article.prose {
+  margin-top: 1.65rem;
+}
+.proof-life :is(span, button) {
+  font-size: 0.91rem;
+  line-height: 1.3;
+}
+.proof-life button {
+  min-width: 2.1rem;
+  min-height: 2.1rem;
+  color: var(--accent);
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  font-weight: 400;
+}
+.proof-life button:hover {
+  background: var(--soft);
+}
+.proof-life button[data-hide-life] {
+  margin-left: auto;
+  border: none;
+  border-radius: 4px;
+  padding-inline: 0.35rem;
+}
+@media (max-width: 40rem) {
+  .life {
+    margin: 1.6em 0;
+    scroll-margin-block-start: 2rem;
+  }
+  .life summary {
+    gap: 0.6rem;
+    padding: 0.76rem 0.9rem 0.9rem;
+  }
+  .prose .life p {
+    margin-inline: 1rem;
+  }
+  .proof-life {
+    gap: 0.3rem;
+    flex-wrap: wrap;
+  }
+  .proof-life :is(span, button) {
+    font-size: 0.875rem;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-new(*),
-  ::view-transition-old(*) {
-    animation: none !important;
+@media print {
+  .proof-life {
+    display: none;
+  }
+  .life:not([open]) {
+    display: none;
+  }
+  .life {
+    break-inside: avoid;
   }
 }
