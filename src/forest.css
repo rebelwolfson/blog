@@ -332,6 +332,11 @@
   body {
     width: 100%;
   }
+  .feed {
+    gap: var(--gutter);
+    /* Keep the article's tighter header gap during the card transition. */
+    padding-top: calc(var(--gutter) - var(--gap));
+  }
   .feed,
   footer {
     margin-inline: var(--gutter);
@@ -368,8 +373,11 @@
   .entry {
     min-height: clamp(400px, 64svh, 510px);
   }
-  .caption {
-    margin: 10px;
+  .caption,
+  .entry:hover .caption {
+    width: 100%;
+    margin: 0;
+    padding: var(--gutter);
   }
   .story h1 {
     font-size: clamp(1.38rem, 7vw, 2rem);
