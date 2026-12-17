@@ -1,0 +1,121 @@
+.talk,
+.talk .host,
+.headline small:has(.talk) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.talk .host {
+  gap: 7px;
+  min-height: 32px;
+  text-decoration: none;
+  color: white;
+  font:
+    500 14px Ubuntu,
+    sans-serif;
+}
+.talk .host svg {
+  width: 17px;
+  height: 17px;
+}
+.talk .host svg:last-child {
+  width: 13px;
+  height: 13px;
+}
+.talk.hero:before {
+  content: '';
+  height: 15px;
+  border-left: 1px solid #ffffff65;
+}
+.talk.hero .verb,
+.after .prompt,
+.journey .talk {
+  visibility: hidden;
+}
+.talk.hero .verb,
+.after .prompt {
+  display: none;
+}
+.hero .prompt:after {
+  content: ' в';
+}
+.hero .service {
+  margin-left: -3px;
+}
+.talk.hero .host:hover {
+  color: var(--moss);
+}
+.talk.after {
+  gap: 16px;
+  flex-wrap: wrap;
+  font-weight: 500;
+}
+.end .talk.after .host {
+  padding: 0 16px;
+  min-height: 44px;
+  background: var(--forest);
+  font-size: 15px;
+  color: white;
+  margin: 0;
+}
+.end .host:hover,
+.up:hover {
+  filter: brightness(1.16);
+}
+.prose[aria-busy] {
+  min-height: 35vh;
+  color: var(--meta);
+}
+.up {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  z-index: 5;
+  background: var(--forest);
+  color: #fff;
+  border: 1px solid #ffffff30;
+  box-shadow: 0 3px 14px #091a1222;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(12px);
+  transition:
+    opacity 0.2s,
+    transform 0.24s,
+    visibility 0.24s;
+}
+.running:not(:has(.journey)) .up.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+@media (max-width: 540px) {
+  .headline small:has(.talk) {
+    gap: 8px;
+    flex-wrap: wrap;
+    row-gap: 0;
+    font-size: 13px;
+  }
+  .talk.hero {
+    gap: 8px;
+  }
+  .hero .service,
+  .hero .prompt:after,
+  .hero .host svg:last-child {
+    display: none;
+  }
+  .hero .host {
+    font-size: 13px;
+  }
+  .end {
+    padding-right: 44px;
+  }
+}
+@media print {
+  .up {
+    display: none;
+  }
+}

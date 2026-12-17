@@ -1,0 +1,339 @@
+.masthead.shell {
+  gap: 8px;
+}
+.actions .theme {
+  margin-inline-start: calc((var(--bar) - var(--action-size, var(--control))) / 2 - var(--social-gap));
+}
+.actions {
+  --social-gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: var(--social-gap);
+}
+.masthead .actions .square {
+  display: grid;
+  place-items: center;
+  color: #f8fff4;
+  background: #ffffff06;
+  width: var(--control);
+  height: var(--control);
+  border: 1px solid #ffffff50;
+  border-radius: 0;
+  box-shadow: none;
+  transition:
+    background 0.18s,
+    border-color 0.18s;
+}
+.masthead .square:is(:hover, :focus-visible) {
+  background: #ffffff1a;
+  border-color: #ffffffa8;
+}
+.masthead .square:active {
+  background: #ffffff33;
+}
+.actions svg {
+  display: block;
+}
+.theme path {
+  transform-origin: 12px 12px;
+  transition:
+    d 0.36s cubic-bezier(0.33, 0, 0.2, 1),
+    opacity 0.24s,
+    transform 0.36s cubic-bezier(0.33, 0, 0.2, 1);
+}
+.theme .orb {
+  d: path('M12 7 C14.76 7 17 9.24 17 12 C17 14.76 14.76 17 12 17 C9.24 17 7 14.76 7 12 C7 9.24 9.24 7 12 7Z');
+}
+[data-mode='dark'] .theme .orb {
+  d: path(
+    'M10 3 C7.5 9.8 13.8 16.8 21 14 C19.95 18.9 15.7 21.85 10.96 21.2 C6.1 20.6 2.45 16.1 2.9 11.15 C3.25 7.24 6 3.9 10 3Z'
+  );
+}
+[data-mode='system'] .theme .orb {
+  d: path('M4 4 C21 4 22 3.7 22 5.7 C22 16.3 22 16.5 20 16.5 C3 16.5 2 16.8 2 14.8 C2 4.3 2 4 4 4Z');
+}
+.theme .stand {
+  opacity: 0;
+  transform: translateY(-5px) scale(0.5);
+}
+.theme .rays {
+  opacity: 0;
+  transform: rotate(-60deg) scale(0.4);
+}
+[data-mode='light'] .theme .rays,
+[data-mode='system'] .theme .stand {
+  opacity: 1;
+  transform: none;
+}
+@media (max-width: 440px) {
+  .actions {
+    --social-gap: 5px;
+  }
+  .masthead .brand {
+    font-size: clamp(16px, 5.55vw, 24px);
+    gap: 0.33em;
+  }
+}
+@media (max-width: 350px) {
+  .masthead.shell {
+    padding-inline: calc((var(--bar) - 32px) / 2);
+  }
+  .masthead .actions .square {
+    width: 32px;
+    height: 32px;
+  }
+  .actions {
+    --social-gap: 4px;
+    --action-size: 32px;
+  }
+  .actions svg {
+    width: 19px;
+  }
+}
+@keyframes slide-mast {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-1 * var(--bar)));
+  }
+}
+@keyframes bring-back {
+  from { transform: translateY(var(--top)); }
+  to { transform: translateY(0); }
+}
+/* Collapse, pause, push = 15:1:18. Keyframes at 15/34 and 16/34.
+   One range for both directions. The short middle stretch is a real
+   scroll interval: the train has the masthead's height and no extra mark. */
+@keyframes crop-cover {
+  from {
+    clip-path: inset(0 0 0px 0);
+  }
+  44.117647%,
+  47.058824% {
+    clip-path: inset(0 0 calc(160px - var(--bar)) 0);
+  }
+  to {
+    clip-path: inset(0 0 calc(160px - var(--mini)) 0);
+  }
+}
+@keyframes title-fit {
+  from {
+    transform: translate(0px, 0px) scale(1);
+  }
+  44.117647%,
+  47.058824% {
+    transform: translate(calc(var(--rest-pad) - var(--pad)), var(--middle-rise)) scale(var(--middle-scale));
+  }
+  to {
+    transform: translate(calc(var(--rim) - var(--pad) + var(--indent-width)), var(--rise)) scale(var(--ratio));
+  }
+}
+@keyframes place-back {
+  from {
+    transform: translate(0px, 0px);
+  }
+  44.117647%,
+  47.058824% {
+    transform: translate(calc(var(--pad) - var(--rest-pad)), calc((var(--bar) - 160px) / 2));
+  }
+  to {
+    transform: translate(calc(var(--pad) - var(--rim)), calc((var(--mini) - 160px) / 2));
+  }
+}
+@keyframes time-hide {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  75%,
+  to {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+@keyframes fade-mark {
+  from {
+    opacity: 0;
+  }
+  44.117647%,
+  47.058824% {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes center-cover {
+  from {
+    translate: 0 0px;
+  }
+  44.117647%,
+  47.058824% {
+    translate: 0 calc((var(--bar) - 160px) * 0.53);
+  }
+  to {
+    translate: 0 calc((var(--mini) - 160px) * 0.53);
+  }
+}
+@keyframes line-rise {
+  from {
+    transform: translateY(157px);
+  }
+  44.117647%,
+  47.058824% {
+    transform: translateY(calc(var(--bar) - 3px));
+  }
+  to {
+    transform: translateY(calc(var(--mini) - 3px));
+  }
+}
+@keyframes toc-rise {
+  from {
+    transform: translateY(0);
+  }
+  44.117647%,
+  47.058824% {
+    transform: translateY(calc(0px - var(--top) - 160px + var(--bar)));
+  }
+  to {
+    transform: translateY(calc(0px - var(--top) - 160px + var(--mini)));
+  }
+}
+@keyframes reveal-mark {
+  from {
+    opacity: 0;
+    transform: translate(-100%, calc((var(--bar) - var(--mini)) / 2));
+  }
+  20% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(0%, 0px);
+  }
+}
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media screen {
+  .running .masthead::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: var(--gap);
+    background: var(--paper);
+    transform-origin: top;
+    transform: scaleY(var(--separator, 1));
+    pointer-events: none;
+  }
+  .running .story-head h1 {
+    will-change: transform;
+    backface-visibility: hidden;
+  }
+  .running .compact-brand {
+    will-change: transform, opacity;
+  }
+  .running .story-head {
+    will-change: clip-path, transform;
+  }
+  .running .story-head .back {
+    will-change: transform;
+  }
+  .running .masthead,
+  .running .story-head,
+  .running .toc {
+    --origin: 0px;
+    --alone: calc(var(--origin) + var(--travel) * 15 / 34);
+    --push: calc(var(--origin) + var(--travel) * 16 / 34);
+    --finish: calc(var(--origin) + var(--travel));
+  }
+}
+@supports (animation-timeline: scroll(root block)) and (animation-range: 0px 1px) {
+  @media screen {
+    @keyframes gap-shrink {
+      from {
+        transform: scaleY(1);
+      }
+      to {
+        transform: scaleY(0);
+      }
+    }
+    .running .masthead::after {
+      animation: gap-shrink linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--alone);
+    }
+    .running .masthead {
+      animation: slide-mast linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--alone);
+    }
+    .running main:not(.journey) .story-head {
+      animation:
+        bring-back linear both,
+        crop-cover linear both;
+      animation-timeline: scroll(root block);
+      animation-range:
+        var(--origin) var(--alone),
+        var(--origin) var(--finish);
+    }
+    .running .toc {
+      animation: toc-rise linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--finish);
+    }
+    .running main:not(.journey) .headline h1 {
+      animation: title-fit linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--finish);
+    }
+    .running .compact-brand {
+      animation: reveal-mark linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--push) var(--finish);
+    }
+    .running .story-head:after {
+      animation: fade-mark linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--finish);
+    }
+    .running main:not(.journey) .headline small {
+      animation: time-hide linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--alone);
+    }
+    .running main:not(.journey) .back {
+      animation: place-back linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--finish);
+    }
+    .running main:not(.journey) .story-head .cover {
+      animation: center-cover linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--finish);
+    }
+    .running .reading-line {
+      animation: line-rise linear both;
+      animation-timeline: scroll(root block);
+      animation-range: var(--origin) var(--finish);
+    }
+    .running .reading-line:after {
+      animation: progress linear both;
+      animation-timeline: scroll(root block);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .running .masthead::after,
+  .running .story-head::after,
+  .running .reading-line::after {
+    animation: none !important;
+  }
+}

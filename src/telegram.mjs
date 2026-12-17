@@ -1,0 +1,168 @@
+import { existsSync, globSync } from 'node:fs'
+
+// Entity offsets and JS string indices both count UTF-16 code units.
+export function match(update, channel, articles) {
+  const post = update.edited_channel_post ?? update.channel_post
+  if (
+    post?.chat?.type !== 'channel' ||
+    post.chat.username?.toLowerCase() !== channel.toLowerCase() ||
+    !Number.isSafeInteger(post.message_id) ||
+    post.message_id < 1
+  )
+    return []
+  const found = new Set()
+  for (const [text, entities] of [
+    [post.text, post.entities],
+    [post.caption, post.caption_entities],
+  ]) {
+    if (!text) continue
+    for (const entity of entities ?? []) {
+      const link =
+        entity.type === 'url'
+          ? text.slice(entity.offset, entity.offset + entity.length)
+          : entity.type === 'text_link'
+            ? entity.url
+            : null
+      if (articles.has(link)) found.add(articles.get(link))
+    }
+  }
+  return [...found].map((article) => ({ ...article, discussion: 'https://t.me/' + channel + '/' + post.message_id }))
+}
+
+export function catalog(base, hash, files) {
+  const map = new Map()
+  for (const file of files) {
+    const [, slug, locale] = file.split('/')
+    if (!/^[a-z0-9-]+$/.test(slug) || !/^([a-z]{2})(-[A-Z]{2})?$/.test(locale)) throw Error('Invalid article path')
+    const url = new URL(locale + '/' + slug + '/', base).href
+    const item = { url, slug, locale, path: file.replace(/index\.md$/, 'manifest.yaml') }
+    map.set(url, item)
+    if (hash) map.set('https://t.me/iv?' + new URLSearchParams({ url, rhash: hash }), item)
+  }
+  return map
+}
+
+export async function poll(updates, channel, articles, propose) {
+  const handled = new Set()
+  let offset
+  for (let page = 0; page < 20; page++) {
+    const batch = await updates(offset)
+    if (!batch.length) return
+    for (const event of batch) {
+      for (const item of match(event, channel, articles)) {
+        if (handled.has(item.path)) continue
+        await propose(item)
+        handled.add(item.path)
+      }
+    }
+    // Acknowledge only after all matching PRs in this batch succeeded.
+    offset = batch.at(-1).update_id + 1
+  }
+  throw Error('Queue still busy. Retry on next run.')
+}
+
+export async function propose(item, api, env) {
+  const { slug, locale, discussion, path, url } = item
+  const head = 'discussion/' + locale + '/' + slug + '-' + discussion.split('/').pop()
+  const owner = env.GITHUB_REPOSITORY.split('/')[0]
+  const open = await api('pulls?' + new URLSearchParams({ base: 'main', state: 'open', per_page: 100 }))
+  if (
+    open.some(
+      (pr) =>
+        pr.head?.repo?.full_name === env.GITHUB_REPOSITORY &&
+        pr.head.ref.startsWith('discussion/' + locale + '/' + slug + '-') &&
+        /^\d+$/.test(pr.head.ref.slice(('discussion/' + locale + '/' + slug + '-').length)),
+    )
+  )
+    return
+  const params = new URLSearchParams({ head: owner + ':' + head, base: 'main', state: 'all' })
+  if ((await api('pulls?' + params)).length) return
+  const title = 'Обсуждение в Telegram · ' + locale + '/' + slug
+  const content = 'discussion: ' + discussion + '\n'
+  const existing = await api('git/ref/heads/' + head, null, true)
+  if (!existing) {
+    const parent = await api('git/commits/' + env.GITHUB_SHA)
+    const tree = await api('git/trees', {
+      base_tree: parent.tree.sha,
+      tree: [{ path, type: 'blob', mode: '100644', content }],
+    })
+    const commit = await api('git/commits', { message: title, parents: [env.GITHUB_SHA], tree: tree.sha })
+    await api('git/refs', { ref: 'refs/heads/' + head, sha: commit.sha })
+  } else {
+    const file = await api('contents/' + path + '?ref=' + existing.object.sha)
+    if (Buffer.from(file.content, 'base64').toString() !== content) throw Error('Unexpected discussion branch contents')
+  }
+  const pr = await api('pulls', {
+    base: 'main',
+    head,
+    title,
+    body:
+      '[Статья](' + url + ') · [Пост](' + discussion + ')\n\nПроверьте пост и доступность комментариев перед слиянием.',
+  })
+  console.log(pr.html_url)
+}
+
+async function main(env) {
+  const channel = env.TELEGRAM_CHANNEL?.replace(/^@/, '')
+  if (!env.TELEGRAM_BOT_TOKEN || !channel) throw Error('Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL')
+  if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(channel)) throw Error('Invalid channel')
+  const dry = env.DRY_RUN !== 'false'
+  const base = new URL(env.SITE_URL)
+  if (base.protocol !== 'https:' || !base.pathname.endsWith('/')) throw Error('Invalid site URL')
+  const articles = catalog(
+    base,
+    env.IV_RHASH,
+    globSync('posts/*/*/index.md').filter((f) => !existsSync(f.replace(/index\.md$/, 'manifest.yaml'))),
+  )
+  async function updates(offset) {
+    const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/getUpdates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify({
+        offset,
+        allowed_updates: ['channel_post', 'edited_channel_post'],
+        timeout: 0,
+        limit: 100,
+      }),
+    }).catch(() => {
+      throw Error('Telegram unavailable')
+    })
+    if (!response.ok) throw Error('Telegram HTTP ' + response.status)
+    return (await response.json()).result
+  }
+  async function api(endpoint, data, optional = false) {
+    const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPOSITORY + '/' + endpoint, {
+      method: data ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + env.GH_TOKEN, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(15000),
+      redirect: 'error',
+      body: data ? JSON.stringify(data) : undefined,
+    })
+    if (optional && res.status === 404) return null
+    if (!res.ok) throw Error('GitHub ' + endpoint + ' HTTP ' + res.status)
+    return res.json()
+  }
+  async function handle(item) {
+    const page = await fetch(item.url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
+    if (!page.ok || !(await page.text()).includes('rel="canonical" href="' + item.url + '"'))
+      throw Error('Check published page ' + item.url)
+    if (dry) {
+      console.log('Preview', item.url, item.discussion)
+      return
+    }
+    await propose(item, api, env)
+  }
+  if (dry) {
+    const batch = await updates()
+    let count = 0
+    for (const event of batch)
+      for (const item of match(event, channel, articles)) {
+        await handle(item)
+        count++
+      }
+    console.log('Matches:', count)
+  } else await poll(updates, channel, articles, handle)
+}
+if (import.meta.main) await main(process.env)

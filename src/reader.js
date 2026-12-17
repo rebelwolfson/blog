@@ -1,19 +1,61 @@
 ;(() => {
   const root = document.documentElement
   const theme = document.querySelector('.theme')
+  const media = matchMedia('(prefers-color-scheme: dark)')
+  const modes = ['dark', 'light', 'system']
+  const names = { dark: 'Тёмная', light: 'Светлая', system: 'Системная' }
+  const next = () => modes[(modes.indexOf(root.dataset.mode) + 1) % 3]
+  const path = theme.querySelector('.orb')
+  const fallbackPaths = CSS.supports('d', 'path("M0 0L1 1")')
+    ? null
+    : {
+        light: path.getAttribute('d'),
+        dark: 'M10 3 C7.5 9.8 13.8 16.8 21 14 C19.95 18.9 15.7 21.85 10.96 21.2 C6.1 20.6 2.45 16.1 2.9 11.15 C3.25 7.24 6 3.9 10 3Z',
+        system: 'M4 4 C21 4 22 3.7 22 5.7 C22 16.3 22 16.5 20 16.5 C3 16.5 2 16.8 2 14.8 C2 4.3 2 4 4 4Z',
+      }
   function syncTheme() {
-    theme.title = root.dataset.theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'
+    if (fallbackPaths) path.setAttribute('d', fallbackPaths[root.dataset.mode])
+    const mode = root.dataset.mode
+    root.dataset.theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode
+    theme.title = names[mode] + ' тема. Переключить на «' + names[next()] + '»'
     theme.setAttribute('aria-label', theme.title)
   }
   theme.hidden = false
   syncTheme()
+  media.addEventListener('change', () => {
+    if (root.dataset.mode === 'system') syncTheme()
+  })
   theme.addEventListener('click', () => {
-    root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+    root.dataset.mode = next()
     try {
-      localStorage.setItem('devlog-theme', root.dataset.theme)
+      localStorage.setItem('devlog-theme', root.dataset.mode)
     } catch {}
     syncTheme()
   })
+  const up = document.querySelector('.up')
+  up.hidden = false
+  function reflect() {
+    const visible = root.classList.contains('running') && scrollY > innerHeight
+    up.classList.toggle('visible', visible)
+    up.inert = !visible
+  }
+  for (const event of ['scroll', 'resize']) addEventListener(event, reflect, { passive: true })
+  document.addEventListener('storychange', () => requestAnimationFrame(reflect))
+  up.onclick = () => {
+    const title = document.querySelector('.story.active h1,.story:not(.preview) h1')
+    if (!title) return
+    title.tabIndex = -1
+    title.focus({ preventScroll: true })
+    if (location.hash)
+      history.replaceState(
+        history.state,
+        '',
+        location.href.split('#')[0] +
+          (title.closest('.preview:not([data-path])') ? '#' + title.closest('.story').id : ''),
+      )
+    scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+  }
+  requestAnimationFrame(reflect)
   if (!document.querySelector('.prose')) return
 
   const icon = (path) =>
@@ -62,77 +104,40 @@
     return button
   }
 
-  for (const pre of document.querySelectorAll('.prose pre')) {
-    const raw = pre.textContent
-    const lang = pre.dataset.language || 'text'
-    const single = !raw.includes('\n') && raw.length < 48
-    const block = make('div', single ? 'snippet single' : 'snippet')
-    const label = make('span', 'lang')
-    label.textContent = lang === 'text' ? 'Пример' : lang.toUpperCase()
-    const cap = make('div', 'cap')
-    cap.append(label, copyButton(pre, raw))
-    pre.before(block)
-    block.append(cap, pre)
-    pre.tabIndex = 0
-    pre.setAttribute('aria-label', 'Код · ' + label.textContent)
-    if (raw === 'starting:opacity-0 leaving:opacity-0') {
-      pre.innerHTML = '<span class="token t1">starting:opacity-0</span> <span class="token t2">leaving:opacity-0</span>'
-    } else if (window.Prism && Object.hasOwn(Prism.languages, lang) && typeof Prism.languages[lang] === 'object') {
-      try {
-        pre.innerHTML = Prism.highlight(raw, Prism.languages[lang], lang)
-      } catch {
-        pre.textContent = raw
+  function decorate(scope) {
+    for (const pre of scope.querySelectorAll('.prose pre')) {
+      const raw = pre.textContent
+      const lang = pre.dataset.language || 'text'
+      const single = !raw.includes('\n') && raw.length < 48
+      const block = make('div', single ? 'snippet single' : 'snippet')
+      const label = make('span', 'lang')
+      label.textContent = lang === 'text' ? 'Пример' : lang.toUpperCase()
+      const cap = make('div', 'cap')
+      cap.append(label, copyButton(pre, raw))
+      pre.before(block)
+      block.append(cap, pre)
+      pre.tabIndex = 0
+      pre.setAttribute('aria-label', 'Код · ' + label.textContent)
+      if (raw === 'starting:opacity-0 leaving:opacity-0') {
+        pre.innerHTML =
+          '<span class="token t1">starting:opacity-0</span> <span class="token t2">leaving:opacity-0</span>'
+      } else if (window.Prism && Object.hasOwn(Prism.languages, lang) && typeof Prism.languages[lang] === 'object') {
+        try {
+          pre.innerHTML = Prism.highlight(raw, Prism.languages[lang], lang)
+        } catch {
+          pre.textContent = raw
+        }
       }
     }
+    for (const table of scope.querySelectorAll('.prose table')) {
+      const wrap = make('div', 'table')
+      wrap.tabIndex = 0
+      wrap.setAttribute('role', 'region')
+      wrap.setAttribute('aria-label', 'Таблица с горизонтальной прокруткой')
+      table.before(wrap)
+      wrap.append(table)
+    }
   }
-  for (const table of document.querySelectorAll('.prose table')) {
-    const wrap = make('div', 'table')
-    wrap.tabIndex = 0
-    wrap.setAttribute('role', 'region')
-    wrap.setAttribute('aria-label', 'Таблица с горизонтальной прокруткой')
-    table.before(wrap)
-    wrap.append(table)
-  }
-
-  const progress = document.getElementById('progress')
-  let frame = 0
-  function update() {
-    frame = 0
-    const total = Math.max(1, root.scrollHeight - window.innerHeight)
-    const frac = Math.min(1, Math.max(0, window.scrollY / total))
-    progress.style.transform = 'scaleX(' + frac + ')'
-  }
-  function queue() {
-    if (!frame) frame = requestAnimationFrame(update)
-  }
-  window.addEventListener('scroll', queue, { passive: true })
-  window.addEventListener('resize', queue)
-  window.addEventListener('load', queue)
-  window.addEventListener('hashchange', queue)
-  queue()
-})()
-;(() => {
-  const previews = [...document.querySelectorAll('.preview')]
-  if (!previews.length) return
-  const root = document.documentElement
-  root.classList.add('interactive')
-  function render() {
-    const active = previews.find((p) => '#' + p.id === location.hash)
-    previews.forEach((p) => p.classList.toggle('active', p === active))
-    window.scrollTo(0, 0)
-  }
-  function change() {
-    if (document.startViewTransition) document.startViewTransition(render)
-    else render()
-  }
-  render()
-  window.addEventListener('popstate', change)
-  document.addEventListener('click', (e) => {
-    const link = e.target.closest('a[href^="#"]')
-    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return
-    e.preventDefault()
-    if (link.hash === location.hash) return window.scrollTo(0, 0)
-    history.pushState(null, '', link.hash)
-    change()
-  })
+  document.addEventListener('loadedstory', (e) => decorate(e.detail))
+  decorate(document)
 })()

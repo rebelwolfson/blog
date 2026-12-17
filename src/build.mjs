@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import MarkdownIt from 'markdown-it'
+import { validatePost } from './validate.mjs'
+import { life } from './life.mjs'
 import { parse, stringify } from 'yaml'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -30,14 +32,11 @@ if (base) {
 }
 if (hash && (!base || !/^[a-zA-Z0-9_-]+$/.test(hash))) throw Error('Проверьте SITE_URL и IV_RHASH')
 for (const d of ['dist', 'out']) fs.rmSync(path.join(root, d), { recursive: true, force: true })
-const md = new MarkdownIt({ html: false, linkify: false, typographer: false })
+const md = new MarkdownIt({ html: false, linkify: false, typographer: false }).use(life)
 const esc = md.utils.escapeHtml
 const icon = (s) =>
   `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${s}</svg>`
-const sun = icon(
-  '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/>',
-)
-const moon = icon('<path d="M20.5 14A9 9 0 0 1 10 3.5a9 9 0 1 0 10.5 10.5Z"/>')
+const actions = read('src/actions.html')
 md.renderer.rules.fence = (tokens, i) => {
   const t = tokens[i],
     hint = t.info.trim().split(/\s/)[0].toLowerCase()
@@ -60,22 +59,40 @@ for (const slug of dirs('posts'))
     let section = 0
     for (const t of parsed) {
       if (t.type === 'heading_open' && t.tag === 'h1') throw Error('Два заголовка первого уровня')
-      if (t.type === 'heading_open' && t.tag === 'h2') {
+      if (t.type === 'heading_open' && /^h[2-6]$/.test(t.tag)) {
         const id = 'section-' + ++section
         t.attrSet('id', id)
       }
     }
-    const body = md.renderer.render(parsed, md.options, {})
+    const relative = locale + '/' + slug + '/'
+    const images = new Map()
+    const lifeImage = (name) => {
+      if (!images.has(name)) {
+        const bytes = fs.readFileSync(path.join(root, folder, name))
+        write('dist/' + relative + name, bytes)
+        const mime = name.split('.').pop().replace(/^jpg$/, 'jpeg')
+        images.set(name, 'data:image/' + mime + ';base64,' + bytes.toString('base64'))
+      }
+      return name
+    }
+    const body = md.renderer.render(parsed, md.options, { lifeImage })
+    const offlineBody = images.size
+      ? md.renderer.render(parsed, md.options, { lifeImage: (name) => images.get(name) })
+      : body
+    // Reading time covers the main text, even when the reader opens a digression.
+    const mainLines = [...rest]
+    for (const token of parsed) {
+      if (token.tag === 'details' && token.nesting === 1 && token.map) mainLines.fill('', token.map[0], token.map[1])
+    }
     const minutes = Math.max(
       1,
       Math.ceil(
-        rest
+        mainLines
           .join('\n')
           .replace(/\]\([^)]+\)/g, ']')
           .split(/\s+/).length / 210,
       ),
     )
-    const relative = locale + '/' + slug + '/'
     const url = base ? new URL(relative, base).href : null
     const instant = url && hash ? 'https://t.me/iv?' + new URLSearchParams({ url, rhash: hash }) : null
     const cover = meta.cover
@@ -84,11 +101,26 @@ for (const slug of dirs('posts'))
     write('dist/' + relative + cover, bytes)
     const mime = cover.split('.').pop().replace('jpg', 'jpeg')
     const data = 'data:image/' + mime + ';base64,' + bytes.toString('base64')
-    const discussion = meta.discussion || null
+    validatePost(folder, rest.join('\n'), meta, bytes)
+    const discussion = optional(folder + '/manifest.yaml').discussion ?? meta.discussion ?? null
     if (discussion && !/^https:\/\/t[.]me\/[a-zA-Z0-9_]+\/[1-9]\d*(?:\?comment=\d+)?$/.test(discussion))
       throw Error('Нужна ссылка на пост в Telegram для ' + folder)
     const manifest = { url, instant_view: instant, discussion }
-    posts.push({ slug, locale, meta, title, description, minutes, body, relative, url, data, discussion, instant })
+    posts.push({
+      slug,
+      locale,
+      meta,
+      title,
+      description,
+      minutes,
+      body,
+      offlineBody,
+      relative,
+      url,
+      data,
+      discussion,
+      instant,
+    })
     write('out/' + folder + '/manifest.yaml', stringify(manifest))
   }
 posts.sort((a, b) => String(b.meta.date || '').localeCompare(String(a.meta.date || '')) || a.slug.localeCompare(b.slug))
@@ -96,14 +128,21 @@ if (!posts.length) throw Error('Нет статей')
 const prism = ['core', 'markup', 'css', 'clike', 'javascript', 'typescript', 'jsx', 'tsx']
   .map((n) => read('node_modules/prismjs/components/prism-' + n + '.min.js'))
   .join(';\n')
-const script = 'window.Prism={manual:true};\n' + prism + ';\n' + read('src/reader.js')
-const css = read('src/theme.css')
+const script =
+  'window.Prism={manual:true};\n' +
+  prism +
+  ';\n' +
+  ['reader', 'motion', 'outline'].map((file) => read('src/' + file + '.js')).join('\n')
+const css =
+  read('src/prose.css') +
+  '\n' +
+  ['theme', 'motion', 'forest', 'scroll', 'discussion'].map((file) => read('src/' + file + '.css')).join('\n')
 const activeFont = 'ubuntu'
 const counter = process.env.GOATCOUNTER_CODE || ''
 if (counter && !/^[a-z0-9][a-z0-9-]*$/.test(counter)) throw Error('Проверьте GOATCOUNTER_CODE')
 function typography(standalone) {
   const rules = []
-  let license = read('node_modules/prismjs/LICENSE')
+  let license = read('src/typography-LICENSE.txt') + '\n' + read('node_modules/prismjs/LICENSE')
   for (const [font, family] of [
     ['ubuntu', 'Ubuntu'],
     ['ubuntu-mono', 'Ubuntu Mono'],
@@ -112,7 +151,7 @@ function typography(standalone) {
     license += '\n' + read(folder + 'LICENSE')
     const ranges = JSON.parse(read(folder + 'unicode.json'))
     for (const set of ['latin', 'cyrillic', 'latin-ext', 'cyrillic-ext']) {
-      for (const weight of [400, 700]) {
+      for (const weight of font === 'ubuntu' ? [300, 400, 700] : [400, 700]) {
         const name = font + '-' + set + '-' + weight + '-normal.woff2'
         const bytes = fs.readFileSync(path.join(root, folder, 'files', name))
         if (!standalone) write('dist/assets/' + name, bytes)
@@ -135,7 +174,7 @@ const metaTag = (name, s) =>
   s ? `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${esc(name)}" content="${esc(s)}">` : ''
 const intro = config.intro || ''
 const home = base ? '../../' : '../../index.html'
-const mark = `<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M0 0h14v14H0zm18 0h14v14H18zM0 18h14v14H0z"/><path fill="#ffbf00" d="M18 18h14v14H18z"/></svg>devlog`
+const mark = read('src/devon-land.svg')
 const backIcon = icon('<path d="M19 12H5m6-6-6 6 6 6"/>')
 const chevron = icon('<path d="m9 6 6 6-6 6"/>')
 const previewId = (p) => 'read-' + p.locale + '-' + p.slug
@@ -164,6 +203,7 @@ function layout(post, inner, inlineFont) {
 <title>${esc(title)}</title>
 ${metaTag('description', description)}
 ${metaTag('author', config.author)}
+${metaTag('keywords', post?.meta.tags.join(', '))}
 ${metaTag('og:title', post?.title || title)}
 ${metaTag('og:site_name', config.name)}
 ${metaTag('og:description', description)}
@@ -172,17 +212,18 @@ ${url ? '<link rel="canonical" href="' + esc(url) + '">' + metaTag('og:url', url
 ${url && post ? metaTag('og:image', new URL(post.meta.cover, url).href) : ''}
 ${counter && !standalone ? `<script async data-goatcounter="https://${counter}.goatcounter.com/count" src="https://gc.zgo.at/count.js"></script>` : ''}
 ${styles}
-<script>try{const theme=localStorage.getItem('devlog-theme');if(theme)document.documentElement.dataset.theme=theme}catch{}</script>
+<script>{const root=document.documentElement;let mode='system';try{const v=localStorage.getItem('devlog-theme');if(v==='light'||v==='dark')mode=v}catch{}root.dataset.mode=mode;root.dataset.theme=mode==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):mode}</script>
 </head>
 <body id="top">
-<div id="progress" aria-hidden="true"></div>
+
 <header class="shell masthead">
-<a class="brand" href="${link}" title="${esc(config.author)}" aria-label="${esc(config.author)} · ${post && standalone ? 'Наверх' : 'Статьи'}">${mark}</a>
-<a class="by" href="https://github.com/rebelwolfson">${esc(config.author)}</a>
-<button class="theme" type="button" hidden aria-label="Сменить тему">${sun}${moon}</button>
+<a class="brand" href="${link}" title="dev.on.land" aria-label="dev.on.land · ${post && standalone ? 'Наверх' : 'Статьи'}">${mark}<span>dev.on.land</span></a>
+
+${actions}
 </header>
 <main class="shell">${inner}</main>
 <footer><div class="shell"><span>© ${esc(config.author)}</span></div></footer>
+<button class="up" type="button" aria-label="Наверх" title="Наверх" hidden>${icon('<path d="M12 20V4m-7 7 7-7 7 7"/>')}</button>
 ${scripts}
 </body></html>`
 }
@@ -207,40 +248,53 @@ function picture(p, src) {
 function list(preview = false) {
   const rows = posts.map((p) => {
     const href = preview ? '#' + previewId(p) : './' + p.relative + (base ? '' : 'index.html')
-    return `<li><a class="entry" href="${href}" lang="${p.locale}">
+    return `<li><a class="entry" data-page="${previewId(p)}" href="${href}" lang="${p.locale}">
       ${picture(p, preview ? p.data : './' + p.relative + p.meta.cover)}
-      <div class="caption"><small>${esc((p.meta.tags || []).join('  /  '))}</small>
-      <h2>${esc(p.title)}</h2><p>${esc(p.description)}</p>
-      <span>${duration(p)} ${chevron}</span></div></a></li>`
+      <div class="caption" style="view-transition-name:panel-${previewId(p)}"><small>${esc((p.meta.tags || []).join('  /  '))}</small>
+      <h2 style="view-transition-name:title-${previewId(p)}">${esc(p.title)}</h2><p>${esc(p.description)}</p>
+      <span><b style="view-transition-name:duration-${previewId(p)}">${duration(p)}</b> ${chevron}</span></div></a></li>`
   })
-  return `<div class="feed"><h1>Статьи</h1><ol aria-label="Статьи">${rows.join('')}</ol>
-    ${intro ? `<blockquote>${esc(intro)}<cite>${esc(config.author)}</cite></blockquote>` : ''}</div>`
+  return `<div class="feed"><ol aria-label="Статьи">${rows.join('')}</ol></div>`
+}
+const plane = actions.match(/title="Telegram"[^>]*>(<svg.*?<\/svg>)/)[1]
+const external = icon('<path d="M5 19 19 5M6 5h13v13"/>')
+function discuss(p, place) {
+  if (!p.discussion) return ''
+  return `<span class="talk ${place}"><span class="verb">Обсудить</span>
+    <a class="host" href="${esc(p.discussion)}" target="_blank" rel="noopener noreferrer" aria-label="Обсудить в Telegram">${plane}<span class="prompt">Обсудить</span><span class="service">Telegram</span>${external}</a></span>`
 }
 function page(p, mode = 'site') {
-  const preview = mode === 'preview'
+  const lazy = mode === 'lazy'
+
+  const preview = mode === 'preview' || lazy
   const id = preview ? previewId(p) : 'post'
   const date = when(p)
   const back = mode === 'site' ? home : '#top'
-  const content = preview ? p.body.replaceAll(/<h2 id="section-(\d+)"/g, '<h2 id="' + id + '-section-$1"') : p.body
-  return `<section class="story${preview ? ' preview' : ''}" id="${id}" lang="${p.locale}">
+  const content = lazy
+    ? 'Загружаем статью…'
+    : preview
+      ? p.offlineBody.replaceAll(/<(h[2-6]) id="section-(\d+)"/g, '<$1 id="' + id + '-section-$2"')
+      : mode === 'single'
+        ? p.offlineBody
+        : p.body
+  return `<section class="story${preview ? ' preview' : ''}" id="${id}" ${lazy ? 'data-path="./' + p.relative + '"' : ''} lang="${p.locale}">
   <header class="story-head">
-  ${picture(p, mode === 'site' ? p.meta.cover : p.data)}
-  <div class="headline"><small>${date ? date + ' · ' : ''}${duration(p)}</small>
-  <h1 id="${id}-title">${esc(p.title)}</h1></div>
+  ${picture(p, lazy ? './' + p.relative + p.meta.cover : mode === 'site' ? p.meta.cover : p.data)}
+  <div class="headline"><h1 style="view-transition-name:title-${previewId(p)}" id="${id}-title">${esc(p.title)}</h1><small><b style="view-transition-name:duration-${previewId(p)}">${duration(p)}</b>${date ? ' · ' + date : ''}${discuss(p, 'hero')}</small></div>
   ${mode !== 'single' ? `<a href="${back}" class="back" title="Все статьи" aria-label="Все статьи">${backIcon}</a>` : ''}
+  <a class="compact-brand" aria-label="dev.on.land" href="${back}" tabindex="-1">${mark}<span>dev.on.land</span></a>
+  <div class="reading-line" aria-hidden="true"></div>
   </header>
-  <article class="prose" id="${id}-body">${content}</article>
-  <div class="end">
-  ${p.discussion ? `<a href="${esc(p.discussion)}">Discuss on Telegram ↗</a>` : ''}
-  ${p.instant ? `<a href="${esc(p.instant)}">Instant View ↗</a>` : ''}
-  ${mode !== 'single' ? '<a href="' + back + '">Все статьи</a>' : ''}<a href="${preview ? '#' + id : '#top'}">Наверх</a></div>
+
+  ${lazy ? '<div class="prose" aria-busy="true">Загружаем статью…</div>' : `<article class="prose" id="${id}-body">${content}</article>`}
+  ${p.discussion ? `<div class="end">${discuss(p, 'after')}</div>` : ''}
   </section>`
 }
 for (const p of posts) {
   write('dist/' + p.relative + 'index.html', layout(p, page(p)))
   write('out/' + p.slug + '-' + p.locale + '.html', layout(p, page(p, 'single'), activeFont))
 }
-write('dist/index.html', layout(null, list()))
+write('dist/index.html', layout(null, posts.map((p) => page(p, 'lazy')).join('') + list()))
 // For reading directly from disk, including on a phone. Production pages stay separate.
 const portable = posts.map((p) => page(p, 'preview')).join('\n') + list(true)
 write('out/devlog.html', layout(null, portable, activeFont))
