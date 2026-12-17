@@ -375,8 +375,8 @@
   }
   .caption,
   .entry:hover .caption {
-    width: 100%;
-    margin: 0;
+    width: calc(100% - 2 * var(--gutter));
+    margin: var(--gutter);
     padding: var(--gutter);
   }
   .story h1 {
