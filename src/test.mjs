@@ -321,3 +321,28 @@ test('Dry run distinguishes empty queue, wrong channel, missing URL and unrecogn
   preview.channel_post.link_preview_options.is_disabled = true
   assert.deepEqual(match(preview, channel, articles), [])
 })
+
+test('Dry run checks membership, reads without acknowledgement and verifies the published canonical', async (t) => {
+  const { main } = await import('./telegram.mjs')
+  const base = 'https://example.org/blog/'
+  const url = base + 'ru/happy-leaving/'
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (endpoint, options) => {
+    if (endpoint === url) {
+      calls.push('canonical')
+      return new Response('<link rel="canonical" href="' + url + '">')
+    }
+    const method = endpoint.split('/').pop()
+    calls.push(method)
+    assert.equal('offset' in JSON.parse(options.body), false)
+    return Response.json({
+      result: {
+        getMe: { id: 1234, username: 'testbot' },
+        getChatMember: { status: 'administrator' },
+        getUpdates: [event(url, 5)],
+      }[method],
+    })
+  })
+  await main({ TELEGRAM_CHANNEL: channel, TELEGRAM_BOT_TOKEN: 'test', SITE_URL: base, DRY_RUN: 'true' })
+  assert.deepEqual(calls, ['getMe', 'getChatMember', 'getUpdates', 'canonical'])
+})

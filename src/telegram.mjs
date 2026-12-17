@@ -125,7 +125,7 @@ export async function propose(item, api, env) {
   console.log(pr.html_url)
 }
 
-async function main(env) {
+export async function main(env) {
   const channel = env.TELEGRAM_CHANNEL?.replace(/^@/, '')
   if (!env.TELEGRAM_BOT_TOKEN || !channel) throw Error('Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL')
   if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(channel)) throw Error('Invalid channel')
@@ -144,6 +144,19 @@ async function main(env) {
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
       body: JSON.stringify(params),
+    }).catch(() => {
+      throw Error('Telegram unavailable')
+    })
+    if (!response.ok) throw Error('Telegram ' + method + ' HTTP ' + response.status)
+    return (await response.json()).result
+  }
+  const updates = (offset) =>
+    telegram('getUpdates', { offset, allowed_updates: ['channel_post', 'edited_channel_post'], timeout: 0, limit: 100 })
+  async function api(endpoint, data, optional = false) {
+    const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPOSITORY + '/' + endpoint, {
+      method: data ? 'POST' : 'GET',
+      headers: { Authorization: 'Bearer ' + env.GH_TOKEN, 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(15000),
       redirect: 'error',
       body: data ? JSON.stringify(data) : undefined,
     })
