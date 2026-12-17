@@ -2,7 +2,7 @@
   gap: 8px;
 }
 .actions .theme {
-  margin-inline-start: calc((var(--bar) - var(--action-size, var(--control))) / 2 - var(--social-gap));
+  margin-inline-start: calc((var(--bar) - var(--control)) / 2 - var(--social-gap));
 }
 .actions {
   --social-gap: 8px;
@@ -75,8 +75,8 @@
   }
 }
 @media (max-width: 350px) {
-  .masthead.shell {
-    padding-inline: calc((var(--bar) - 32px) / 2);
+  :root {
+    --control: 32px;
   }
   .masthead .actions .square {
     width: 32px;
@@ -84,7 +84,6 @@
   }
   .actions {
     --social-gap: 4px;
-    --action-size: 32px;
   }
   .actions svg {
     width: 19px;
@@ -99,8 +98,12 @@
   }
 }
 @keyframes bring-back {
-  from { transform: translateY(var(--top)); }
-  to { transform: translateY(0); }
+  from {
+    transform: translateY(var(--top));
+  }
+  to {
+    transform: translateY(0);
+  }
 }
 /* Collapse, pause, push = 15:1:18. Keyframes at 15/34 and 16/34.
    One range for both directions. The short middle stretch is a real

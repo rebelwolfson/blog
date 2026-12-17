@@ -287,7 +287,7 @@ function page(p, mode = 'site') {
   </header>
 
   ${lazy ? '<div class="prose" aria-busy="true">Загружаем статью…</div>' : `<article class="prose" id="${id}-body">${content}</article>`}
-  ${p.discussion ? `<div class="end">${discuss(p, 'after')}</div>` : ''}
+  ${p.discussion ? `<div class="end"><span class="end-marker">${p.locale.startsWith('ru') ? 'Конец статьи' : 'End of article'}</span>${discuss(p, 'after')}</div>` : ''}
   </section>`
 }
 for (const p of posts) {

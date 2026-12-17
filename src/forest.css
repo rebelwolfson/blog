@@ -205,7 +205,7 @@
     inset: 0 0 auto;
     z-index: 5;
     height: 3px;
-    transform: translateY(calc(157px - (160px - var(--mini)) * var(--fold)));
+    transform: translateY(var(--line-y, 157px));
     pointer-events: none;
   }
   .reading-line::after {
@@ -238,8 +238,25 @@
   .story :is(h2, h3, h4, h5, h6):focus {
     outline: none;
   }
+  :root {
+    --up-size: 42px;
+    --foot-inset: 16px;
+  }
   footer {
-    padding: 20px 0;
+    padding: var(--foot-inset) 0 calc(var(--foot-inset) + env(safe-area-inset-bottom));
+  }
+  footer .shell {
+    min-height: var(--up-size);
+    display: flex;
+    align-items: center;
+  }
+  .running footer .shell {
+    max-width: 68ch;
+    font-size: clamp(1rem, 0.96rem + 0.13vw, 1.0625rem);
+    padding-right: calc(var(--up-size) + 10px);
+  }
+  .running footer .shell span {
+    font-size: 0.98rem;
   }
 }
 @media screen and (min-width: 1180px) {
@@ -302,26 +319,50 @@
 }
 @media screen and (max-width: 720px) {
   :root {
-    --mini: 56px;
+    --gutter: clamp(16px, 4vw, 24px);
+    --mini: calc(var(--control) + 2 * var(--gutter));
     --control: 36px;
     --gap: 7px;
-    --bar: 68px;
-    --pad: 14px;
+    --bar: var(--mini);
+    --pad: var(--gutter);
+    --foot-inset: var(--gutter);
+  }
+  /* The photo and its transition frame share the viewport. Only content is inset. */
+  body {
+    width: 100%;
+  }
+  .feed,
+  footer {
+    margin-inline: var(--gutter);
+  }
+  .story .prose,
+  .story .end {
+    width: calc(100% - 2 * var(--gutter));
+    max-width: none;
+  }
+  .running footer .shell {
+    max-width: none;
+  }
+  .masthead.shell {
+    padding-inline: var(--gutter);
+  }
+  .compact-brand {
+    gap: 6px;
   }
   .compact-brand span {
     display: none;
   }
   .compact-brand svg {
-    height: 21px;
+    height: var(--control);
   }
   .compact-brand:after {
     margin: 0 8px 0 2px;
-    height: 18px;
+    height: 22px;
   }
   .story-head .back,
   .masthead .theme {
-    width: 36px;
-    height: 36px;
+    width: var(--control);
+    height: var(--control);
   }
   .entry {
     min-height: clamp(400px, 64svh, 510px);

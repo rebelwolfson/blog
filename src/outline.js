@@ -96,11 +96,13 @@
     const d = active
     if (!d || main.classList.contains('journey')) return
     const edge = d.story.querySelector('.prose').getBoundingClientRect().right
-    document.querySelector('.up').style.left = Math.min(root.clientWidth - 52, edge + 16) + 'px'
+    const up = document.querySelector('.up')
+    const room = root.clientWidth - edge
+    up.style.left = (room >= up.offsetWidth + 26 ? edge + 16 : edge - up.offsetWidth) + 'px'
     const css = getComputedStyle(mast)
     d.height = parseFloat(css.height)
     d.bar = d.height + parseFloat(css.marginBottom)
-    d.mini = d.brand.offsetHeight
+    d.mini = d.brand.getBoundingClientRect().height
     d.rim = (d.mini - (d.head.querySelector('.back')?.offsetWidth || parseFloat(css.getPropertyValue('--control')))) / 2
     d.pad = parseFloat(getComputedStyle(d.head).paddingLeft)
     d.shift = d.brand.offsetWidth
@@ -118,7 +120,8 @@
     d.ratio = Math.min(
       d.middleScale,
       1,
-      (d.mini < 60 ? 18 : 22) / parseFloat(getComputedStyle(d.title).fontSize),
+      (getComputedStyle(d.brand.querySelector('span')).display === 'none' ? 18 : 22) /
+        parseFloat(getComputedStyle(d.title).fontSize),
       (d.title.parentElement.clientWidth - d.shift + 2 * (d.pad - d.rim)) / Math.max(1, d.title.offsetWidth),
     )
     d.total = Math.max(1, root.scrollHeight - innerHeight)
@@ -157,6 +160,7 @@
     style.setProperty('--reveal', reveal + 'px')
     d.nav.style.setProperty('--rail-y', reveal + height - d.bar - 160 + 'px')
     style.setProperty('--fold', fold)
+    style.setProperty('--line-y', height - 3 + 'px')
     d.brand.style.opacity = clamp(push * 5)
     d.brand.style.transform = 'translate(' + (push - 1) * 100 + '%,' + ((1 - push) * (d.height - d.mini)) / 2 + 'px)'
     const blend = (mid, final) => first * mid + push * (final - mid)
