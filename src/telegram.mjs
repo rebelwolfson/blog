@@ -1,7 +1,7 @@
 import { existsSync, globSync } from 'node:fs'
 
-// Entity offsets and JS string indices both count UTF-16 code units.
-export function match(update, channel, articles) {
+// Keep public Actions logs free of arbitrary message text, URLs and unrelated channel IDs.
+export function inspectUpdate(update, channel, articles) {
   const post = update.edited_channel_post ?? update.channel_post
   if (
     post?.chat?.type !== 'channel' ||
@@ -9,24 +9,47 @@ export function match(update, channel, articles) {
     !Number.isSafeInteger(post.message_id) ||
     post.message_id < 1
   )
-    return []
-  const found = new Set()
+    return null
+  const links = new Set()
+  // Telegram offsets and JS string indices both count UTF-16 code units.
   for (const [text, entities] of [
     [post.text, post.entities],
     [post.caption, post.caption_entities],
   ]) {
     if (!text) continue
     for (const entity of entities ?? []) {
-      const link =
-        entity.type === 'url'
-          ? text.slice(entity.offset, entity.offset + entity.length)
-          : entity.type === 'text_link'
-            ? entity.url
-            : null
-      if (articles.has(link)) found.add(articles.get(link))
+      if (entity.type === 'url') links.add(text.slice(entity.offset, entity.offset + entity.length))
+      if (entity.type === 'text_link' && entity.url) links.add(entity.url)
     }
   }
-  return [...found].map((article) => ({ ...article, discussion: 'https://t.me/' + channel + '/' + post.message_id }))
+  const preview = post.link_preview_options
+  if (preview?.url && !preview.is_disabled) links.add(preview.url)
+  const found = new Set()
+  for (const link of links) if (articles.has(link)) found.add(articles.get(link))
+  const items = [...found].map((article) => ({
+    ...article,
+    discussion: 'https://t.me/' + channel + '/' + post.message_id,
+  }))
+  return { id: post.message_id, edited: Boolean(update.edited_channel_post), links: links.size, items }
+}
+
+export function match(update, channel, articles) {
+  return inspectUpdate(update, channel, articles)?.items ?? []
+}
+
+export async function previewBatch(batch, channel, articles, handle, log = console.log) {
+  const reports = batch.map((update) => inspectUpdate(update, channel, articles)).filter(Boolean)
+  log('Eligible articles:', new Set(articles.values()).size)
+  log('Pending updates in batch:', batch.length)
+  log('Posts from configured channel:', reports.length)
+  if (batch.length === 100) log('Only the first 100 pending updates are visible in dry run.')
+  const unique = new Map()
+  for (const { id, edited, links, items } of reports) {
+    log('Post', id, edited ? 'edited' : 'new', 'URLs:', links, 'matched:', items.length)
+    for (const item of items) unique.set(item.discussion + ' ' + item.url, item)
+  }
+  for (const item of unique.values()) await handle(item)
+  log('Matches:', unique.size)
 }
 
 export function catalog(base, hash, files) {
@@ -114,29 +137,13 @@ async function main(env) {
     env.IV_RHASH,
     globSync('posts/*/*/index.md').filter((f) => !existsSync(f.replace(/index\.md$/, 'manifest.yaml'))),
   )
-  async function updates(offset) {
-    const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/getUpdates', {
+  async function telegram(method, params = {}) {
+    const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/' + method, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(15000),
-      body: JSON.stringify({
-        offset,
-        allowed_updates: ['channel_post', 'edited_channel_post'],
-        timeout: 0,
-        limit: 100,
-      }),
-    }).catch(() => {
-      throw Error('Telegram unavailable')
-    })
-    if (!response.ok) throw Error('Telegram HTTP ' + response.status)
-    return (await response.json()).result
-  }
-  async function api(endpoint, data, optional = false) {
-    const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPOSITORY + '/' + endpoint, {
-      method: data ? 'POST' : 'GET',
-      headers: { Authorization: 'Bearer ' + env.GH_TOKEN, 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(15000),
+      body: JSON.stringify(params),
       redirect: 'error',
       body: data ? JSON.stringify(data) : undefined,
     })
@@ -155,14 +162,13 @@ async function main(env) {
     await propose(item, api, env)
   }
   if (dry) {
-    const batch = await updates()
-    let count = 0
-    for (const event of batch)
-      for (const item of match(event, channel, articles)) {
-        await handle(item)
-        count++
-      }
-    console.log('Matches:', count)
+    const bot = await telegram('getMe')
+    console.log('Bot:', '@' + bot.username)
+    const member = await telegram('getChatMember', { chat_id: '@' + channel, user_id: bot.id })
+    console.log('Channel membership:', member.status)
+    if (!['member', 'administrator', 'creator'].includes(member.status))
+      throw Error('Bot is not a member of the configured channel')
+    await previewBatch(await updates(), channel, articles, handle)
   } else await poll(updates, channel, articles, handle)
 }
 if (import.meta.main) await main(process.env)

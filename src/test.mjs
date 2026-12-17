@@ -281,3 +281,43 @@ test('Нет встроенного текста на главной, прове
   assert.throws(() => validatePost('demo', 'text', meta, Buffer.alloc(100)), /Обложка/)
   assert.throws(() => validatePost('demo', 'text', { ...meta, tags: ['A', 'a', 'B'] }, Buffer.alloc(100)), /ключевых/)
 })
+
+import { previewBatch } from './telegram.mjs'
+test('Dry run distinguishes empty queue, wrong channel, missing URL and unrecognized URL without logging content', async () => {
+  const logs = [],
+    calls = []
+  const run = (batch) =>
+    previewBatch(
+      batch,
+      channel,
+      articles,
+      (item) => calls.push(item),
+      (...values) => logs.push(values.join(' ')),
+    )
+  await run([])
+  const other = event(instant, 3)
+  other.channel_post.chat.username = 'otherchannel'
+  const noLink = event('private text', 4)
+  noLink.channel_post.entities = []
+  const preview = event('preview only', 5)
+  preview.channel_post.entities = []
+  preview.channel_post.link_preview_options = { url: instant }
+  await run([
+    other,
+    noLink,
+    preview,
+    event('https://private.example/', 6),
+    { edited_channel_post: event(direct, 5).channel_post },
+  ])
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].discussion, 'https://t.me/devonmyland/5')
+  assert.ok(logs.includes('Pending updates in batch: 0'))
+  assert.ok(logs.includes('Posts from configured channel: 4'))
+  assert.ok(logs.includes('Post 4 new URLs: 0 matched: 0'))
+  assert.ok(logs.includes('Post 6 new URLs: 1 matched: 0'))
+  assert.ok(logs.includes('Post 5 edited URLs: 1 matched: 1'))
+  assert.equal(logs.at(-1), 'Matches: 1')
+  assert.doesNotMatch(logs.join(' '), /otherchannel|private|testHash|https:/)
+  preview.channel_post.link_preview_options.is_disabled = true
+  assert.deepEqual(match(preview, channel, articles), [])
+})
