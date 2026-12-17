@@ -343,6 +343,127 @@ test('Dry run checks membership, reads without acknowledgement and verifies the 
       }[method],
     })
   })
-  await main({ TELEGRAM_CHANNEL: channel, TELEGRAM_BOT_TOKEN: 'test', SITE_URL: base, DRY_RUN: 'true' })
+  await main(
+    {
+      TELEGRAM_CHANNEL: channel,
+      TELEGRAM_BOT_TOKEN: 'test',
+      SITE_URL: base,
+      DRY_RUN: 'true',
+      TELEGRAM_AUTO_MERGE: 'true',
+    },
+    ['posts/happy-leaving/ru/index.md'],
+  )
   assert.deepEqual(calls, ['getMe', 'getChatMember', 'getUpdates', 'canonical'])
+})
+
+import { autoMerge } from './auto-merge.mjs'
+import { createHash } from 'node:crypto'
+
+test('An edit removing the URL supersedes an earlier match in preview and live mode', async () => {
+  const batch = [event(instant), { update_id: 46, edited_channel_post: event('removed').channel_post }]
+  const fail = () => assert.fail('obsolete match')
+  await previewBatch(batch, channel, articles, fail)
+  await poll(async (offset) => (offset ? [] : batch), channel, articles, fail)
+})
+
+test('Only a fresh verified bot PR can be merged, with the exact tested SHA', async (t) => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'discussion-'))
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
+  const repo = { full_name: 'owner/blog' }
+  const env = {
+    TELEGRAM_AUTO_MERGE: 'true',
+    DRY_RUN: 'false',
+    GITHUB_REPOSITORY: repo.full_name,
+    GITHUB_SHA: 'base',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_OUTPUT: path.join(dir, 'output'),
+    SITE_URL: 'https://example.org/blog/',
+    TELEGRAM_CHANNEL: channel,
+  }
+  const [item] = match(event(instant), channel, articles)
+  const candidate = { item, number: 8, head: 'discussion/ru/hello-45', sha: 'fresh' }
+  const pr = {
+    state: 'open',
+    draft: false,
+    user: { login: 'github-actions[bot]', type: 'Bot' },
+    base: { ref: 'main', repo, sha: 'base' },
+    head: { ref: candidate.head, repo, sha: 'fresh' },
+    changed_files: 1,
+    commits: 1,
+  }
+  const content = 'discussion: https://t.me/devonmyland/45\n'
+  const file = {
+    status: 'added',
+    filename: item.path,
+    sha: createHash('sha1')
+      .update('blob ' + content.length + '\0' + content)
+      .digest('hex'),
+  }
+  let current = pr,
+    files = [file],
+    base = 'base',
+    merged = false
+  const api = async (endpoint, data, optional, method) => {
+    if (endpoint === 'pulls/8') return current
+    if (endpoint === 'pulls/8/files?per_page=2') return files
+    if (endpoint === 'git/ref/heads/main') return { object: { sha: base } }
+    assert.equal(endpoint, 'pulls/8/merge')
+    assert.equal(method, 'PUT')
+    assert.deepEqual(data, { merge_method: 'squash', sha: 'fresh' })
+    merged = true
+    return { merged }
+  }
+  const check = (name, value) => {
+    assert.equal(name, item.path)
+    assert.equal(value, content)
+  }
+  const run = (verify = check) => autoMerge(candidate, api, env, verify)
+  for (const flags of [{ DRY_RUN: 'true' }, { TELEGRAM_AUTO_MERGE: 'false' }, { GITHUB_REF: 'refs/heads/other' }])
+    await autoMerge(candidate, assert.fail, { ...env, ...flags }, check)
+  await autoMerge({ ...candidate, sha: undefined }, assert.fail, env, check)
+  await assert.rejects(
+    autoMerge({ ...candidate, item: { ...item, discussion: 'https://t.me/other/45' } }, api, env, check),
+    /target/,
+  )
+  for (const diff of [
+    [file, file],
+    [{ ...file, status: 'modified' }],
+    [{ ...file, filename: 'another' }],
+    [{ ...file, sha: 'extra-content' }],
+  ]) {
+    files = diff
+    await assert.rejects(run(), /diff/)
+  }
+  files = [file]
+  for (const patch of [
+    { user: { login: 'other', type: 'Bot' } },
+    { changed_files: 2 },
+    { draft: true },
+    { head: { ...pr.head, repo: { full_name: 'fork/blog' } } },
+  ]) {
+    current = { ...pr, ...patch }
+    await assert.rejects(run(), /manual/)
+  }
+  current = pr
+  await assert.rejects(
+    run(() => {
+      throw Error('build failed')
+    }),
+    /build failed/,
+  )
+  await assert.rejects(
+    run(() => {
+      current = { ...pr, head: { ...pr.head, sha: 'changed' } }
+    }),
+    /manual/,
+  )
+  current = pr
+  base = 'changed'
+  await assert.rejects(run(), /main changed/)
+  assert.equal(merged, false)
+  assert.equal(fs.existsSync(env.GITHUB_OUTPUT), false)
+  base = 'base'
+  await run()
+  assert.equal(merged, true)
+  assert.equal(read(env.GITHUB_OUTPUT), 'merged=true\n')
 })

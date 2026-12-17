@@ -1,3 +1,4 @@
+import { autoMerge } from './auto-merge.mjs'
 import { existsSync, globSync } from 'node:fs'
 
 // Keep public Actions logs free of arbitrary message text, URLs and unrelated channel IDs.
@@ -37,8 +38,14 @@ export function match(update, channel, articles) {
   return inspectUpdate(update, channel, articles)?.items ?? []
 }
 
-export async function previewBatch(batch, channel, articles, handle, log = console.log) {
+function latestReports(batch, channel, articles) {
   const reports = batch.map((update) => inspectUpdate(update, channel, articles)).filter(Boolean)
+  const latest = new Map(reports.map((report) => [report.id, report]))
+  return { reports, latest }
+}
+
+export async function previewBatch(batch, channel, articles, handle, log = console.log) {
+  const { reports, latest } = latestReports(batch, channel, articles)
   log('Eligible articles:', new Set(articles.values()).size)
   log('Pending updates in batch:', batch.length)
   log('Posts from configured channel:', reports.length)
@@ -46,6 +53,8 @@ export async function previewBatch(batch, channel, articles, handle, log = conso
   const unique = new Map()
   for (const { id, edited, links, items } of reports) {
     log('Post', id, edited ? 'edited' : 'new', 'URLs:', links, 'matched:', items.length)
+  }
+  for (const { items } of latest.values()) {
     for (const item of items) unique.set(item.discussion + ' ' + item.url, item)
   }
   for (const item of unique.values()) await handle(item)
@@ -71,10 +80,10 @@ export async function poll(updates, channel, articles, propose) {
   for (let page = 0; page < 20; page++) {
     const batch = await updates(offset)
     if (!batch.length) return
-    for (const event of batch) {
-      for (const item of match(event, channel, articles)) {
+    for (const { items } of latestReports(batch, channel, articles).latest.values()) {
+      for (const item of items) {
         if (handled.has(item.path)) continue
-        await propose(item)
+        await propose(item, items.length === 1 && batch.length < 100)
         handled.add(item.path)
       }
     }
@@ -103,6 +112,7 @@ export async function propose(item, api, env) {
   const title = 'Обсуждение в Telegram · ' + locale + '/' + slug
   const content = 'discussion: ' + discussion + '\n'
   const existing = await api('git/ref/heads/' + head, null, true)
+  let sha
   if (!existing) {
     const parent = await api('git/commits/' + env.GITHUB_SHA)
     const tree = await api('git/trees', {
@@ -111,6 +121,7 @@ export async function propose(item, api, env) {
     })
     const commit = await api('git/commits', { message: title, parents: [env.GITHUB_SHA], tree: tree.sha })
     await api('git/refs', { ref: 'refs/heads/' + head, sha: commit.sha })
+    sha = commit.sha
   } else {
     const file = await api('contents/' + path + '?ref=' + existing.object.sha)
     if (Buffer.from(file.content, 'base64').toString() !== content) throw Error('Unexpected discussion branch contents')
@@ -123,9 +134,10 @@ export async function propose(item, api, env) {
       '[Статья](' + url + ') · [Пост](' + discussion + ')\n\nПроверьте пост и доступность комментариев перед слиянием.',
   })
   console.log(pr.html_url)
+  await autoMerge({ item, number: pr.number, head, sha }, api, env)
 }
 
-export async function main(env) {
+export async function main(env, files) {
   const channel = env.TELEGRAM_CHANNEL?.replace(/^@/, '')
   if (!env.TELEGRAM_BOT_TOKEN || !channel) throw Error('Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHANNEL')
   if (!/^[A-Za-z][A-Za-z0-9_]{4,31}$/.test(channel)) throw Error('Invalid channel')
@@ -135,7 +147,7 @@ export async function main(env) {
   const articles = catalog(
     base,
     env.IV_RHASH,
-    globSync('posts/*/*/index.md').filter((f) => !existsSync(f.replace(/index\.md$/, 'manifest.yaml'))),
+    files ?? globSync('posts/*/*/index.md').filter((f) => !existsSync(f.replace(/index\.md$/, 'manifest.yaml'))),
   )
   async function telegram(method, params = {}) {
     const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/' + method, {
@@ -152,9 +164,9 @@ export async function main(env) {
   }
   const updates = (offset) =>
     telegram('getUpdates', { offset, allowed_updates: ['channel_post', 'edited_channel_post'], timeout: 0, limit: 100 })
-  async function api(endpoint, data, optional = false) {
+  async function api(endpoint, data, optional = false, method = data ? 'POST' : 'GET') {
     const res = await fetch('https://api.github.com/repos/' + env.GITHUB_REPOSITORY + '/' + endpoint, {
-      method: data ? 'POST' : 'GET',
+      method,
       headers: { Authorization: 'Bearer ' + env.GH_TOKEN, 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(15000),
       redirect: 'error',
@@ -164,7 +176,7 @@ export async function main(env) {
     if (!res.ok) throw Error('GitHub ' + endpoint + ' HTTP ' + res.status)
     return res.json()
   }
-  async function handle(item) {
+  async function handle(item, unambiguous) {
     const page = await fetch(item.url, { redirect: 'error', signal: AbortSignal.timeout(15000) })
     if (!page.ok || !(await page.text()).includes('rel="canonical" href="' + item.url + '"'))
       throw Error('Check published page ' + item.url)
@@ -172,7 +184,7 @@ export async function main(env) {
       console.log('Preview', item.url, item.discussion)
       return
     }
-    await propose(item, api, env)
+    await propose(item, api, unambiguous ? env : { ...env, TELEGRAM_AUTO_MERGE: 'false' })
   }
   if (dry) {
     const bot = await telegram('getMe')
