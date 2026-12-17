@@ -27,10 +27,40 @@
   height: 15px;
   border-left: 1px solid #ffffff65;
 }
-.talk.hero .verb,
-.after .prompt,
-.journey .talk {
-  visibility: hidden;
+/* Reserve the final line width throughout the card transition. */
+.talk.hero::before {
+  transform-origin: bottom;
+}
+.journey .talk.hero {
+  pointer-events: none;
+  overflow: clip;
+}
+.journey:not(.open) .talk.hero::before {
+  opacity: 0;
+  transform: scaleY(0);
+}
+.journey:not(.open) .talk.hero .host {
+  opacity: 0;
+  transform: translateX(-36px);
+  clip-path: inset(0 0 0 24px);
+}
+.journey.open .talk.hero .host {
+  clip-path: inset(0);
+}
+.journey.play .talk.hero::before {
+  transition: transform 140ms ease-in 85ms, opacity 110ms ease-in 85ms;
+}
+.journey.play .talk.hero .host {
+  transition: transform 175ms ease-in, clip-path 175ms ease-in, opacity 135ms ease-in;
+}
+.journey.play.open .talk.hero::before {
+  transition: transform 165ms ease-out 345ms, opacity 120ms ease-out 345ms;
+}
+.journey.play.open .talk.hero .host {
+  transition:
+    transform 280ms cubic-bezier(.2,.7,.25,1) 430ms,
+    clip-path 280ms cubic-bezier(.2,.7,.25,1) 430ms,
+    opacity 230ms ease-out 430ms;
 }
 .talk.hero .verb,
 .after .prompt {

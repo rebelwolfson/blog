@@ -3,13 +3,13 @@
   --moss: #cce2a8;
   --bar: clamp(72px, 6.6vw, 92px);
   --gap: 10px;
+  --prose-gap: 32px;
   --mini: 64px;
   --pad: clamp(16px, 2.4vw, 36px);
   --shift: 0px;
   --control: 40px;
   --rim: calc((var(--mini) - var(--control)) / 2);
   --fold: 0;
-  --reveal: 0px;
   --accent: #32644f;
   --accent-hover: #60835d;
   --soft: #ecf2e9;
@@ -115,10 +115,10 @@
   /* Pin the train from the first pixel. Reserve the masthead's space
      below the train so its sticky anchor never changes during a gesture. */
   .running main.shell:not(.journey) {
+    /* Match the first scroll-timeline frame even before it is sampled. */
+    --reserved-top: var(--top);
+    --reveal: var(--top);
     margin-top: calc(-1 * var(--top));
-  }
-  .running main:not(.journey) .story .prose {
-    margin-top: calc(32px + var(--top));
   }
   .running main:not(.journey) .rail {
     top: calc(192px + var(--top));
@@ -221,7 +221,7 @@
     position: relative;
   }
   .story .prose {
-    margin-top: 32px;
+    margin-top: calc(var(--prose-gap) + var(--reserved-top, 0px));
   }
   .story .prose :is(h2, h3, h4, h5, h6, details) {
     scroll-margin-top: calc(var(--mini) + 22px);
@@ -323,6 +323,7 @@
     --mini: calc(var(--control) + 2 * var(--gutter));
     --control: 36px;
     --gap: 7px;
+    --prose-gap: 22px;
     --bar: var(--mini);
     --pad: var(--gutter);
     --foot-inset: var(--gutter);
@@ -369,9 +370,6 @@
   }
   .caption {
     margin: 10px;
-  }
-  .story .prose {
-    margin-top: 22px;
   }
   .story h1 {
     font-size: clamp(1.38rem, 7vw, 2rem);
