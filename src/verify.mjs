@@ -13,6 +13,10 @@ async function get(path, type) {
 }
 async function verify() {
   const index = await get('', 'text/html')
+  for (const file of ['favicon.svg', 'favicon-light.svg', 'favicon-dark.svg']) {
+    assert.ok(index.includes('./' + file))
+    await get(file, 'image/svg+xml')
+  }
   await get('assets/site.css', 'text/css')
   await get('assets/reader.js', 'javascript')
   for (const file of globSync('posts/*/*/index.md')) {

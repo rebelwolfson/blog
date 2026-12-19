@@ -1,5 +1,6 @@
 ;(() => {
   const root = document.documentElement
+  const favicon = document.querySelector('link[rel="icon"]')
   const theme = document.querySelector('.theme')
   const media = matchMedia('(prefers-color-scheme: dark)')
   const modes = ['dark', 'light', 'system']
@@ -13,10 +14,16 @@
         dark: 'M10 3 C7.5 9.8 13.8 16.8 21 14 C19.95 18.9 15.7 21.85 10.96 21.2 C6.1 20.6 2.45 16.1 2.9 11.15 C3.25 7.24 6 3.9 10 3Z',
         system: 'M4 4 C21 4 22 3.7 22 5.7 C22 16.3 22 16.5 20 16.5 C3 16.5 2 16.8 2 14.8 C2 4.3 2 4 4 4Z',
       }
+  const iconUrls = {}
+  if (favicon?.dataset.light) {
+    for (const mode of ['light', 'dark']) iconUrls[mode] = new URL(favicon.dataset[mode], document.baseURI).href
+  }
   function syncTheme() {
     if (fallbackPaths) path.setAttribute('d', fallbackPaths[root.dataset.mode])
     const mode = root.dataset.mode
     root.dataset.theme = mode === 'system' ? (media.matches ? 'dark' : 'light') : mode
+    // Resolve against the entry document, even after pushState changes the route.
+    if (iconUrls[root.dataset.theme]) favicon.href = iconUrls[root.dataset.theme]
     theme.title = names[mode] + ' тема. Переключить на «' + names[next()] + '»'
     theme.setAttribute('aria-label', theme.title)
   }

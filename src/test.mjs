@@ -16,6 +16,31 @@ const md = new MarkdownIt().use(life)
 const index = doc('dist/index.html')
 const template = read('instant-view.txt')
 
+test('Домик на вкладке поддерживает системный режим и обе темы блога', () => {
+  for (const [file, prefix] of [
+    ['dist/index.html', './'],
+    ...sourceFiles.map((file) => {
+      const [, slug, locale] = file.split(path.sep)
+      return ['dist/' + locale + '/' + slug + '/index.html', '../../']
+    }),
+    ['out/devlog.html', ''],
+  ]) {
+    const link = doc(file).querySelector('link[rel=icon]')
+    for (const [attr, name, color] of [
+      ['href', 'favicon.svg', 'prefers-color-scheme'],
+      ['data-light', 'favicon-light.svg', '#334e44'],
+      ['data-dark', 'favicon-dark.svg', '#ffbf00'],
+    ]) {
+      const svg = read('dist/' + name)
+      assert.ok(svg.includes(color))
+      assert.equal(
+        link.getAttribute(attr),
+        prefix ? prefix + name : 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64'),
+      )
+    }
+  }
+})
+
 test('Содержание и навигация разделены', () => {
   assert.ok(sourceFiles.length > 0)
   assert.equal(index.querySelectorAll('a.entry').length, sourceFiles.length)

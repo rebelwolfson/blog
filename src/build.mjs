@@ -179,12 +179,32 @@ const metaTag = (name, s) =>
 const intro = config.intro || ''
 const home = base ? '../../' : '../../index.html'
 const mark = read('src/devon-land.svg')
+// Keep the favicon and header on the same house geometry, including the three windows.
+const icons = {}
+for (const mode of ['system', 'light', 'dark']) {
+  const day = '--sky:#496451;--dl-sun:#334e44'
+  const night = '--sky:#1c312c;--dl-sun:#ffbf00'
+  const system = mode === 'system' ? `@media(prefers-color-scheme:dark){svg{${night}}}` : ''
+  const svg = mark
+    .replace(
+      '>',
+      `>
+    <style>svg{--dl-ink:#f7fbef;${mode === 'dark' ? night : day}}${system}</style>
+    <rect width="64" height="64" rx="8" fill="var(--sky)"/>
+    <g transform="translate(4 4) scale(.875)">`,
+    )
+    .replace('</svg>', '</g></svg>')
+  const name = mode === 'system' ? 'favicon.svg' : 'favicon-' + mode + '.svg'
+  write('dist/' + name, svg)
+  icons[mode] = { name, data: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64') }
+}
 const backIcon = icon('<path d="M19 12H5m6-6-6 6 6 6"/>')
 const chevron = icon('<path d="m9 6 6 6-6 6"/>')
 const previewId = (p) => 'read-' + p.locale + '-' + p.slug
 function layout(post, inner, inlineFont) {
   const standalone = Boolean(inlineFont)
   const prefix = post ? '../../' : './'
+  const favicon = (mode) => (standalone ? icons[mode].data : prefix + icons[mode].name)
   const title = post ? post.title + ' · ' + config.name : config.name + ' · ' + config.author
   const description = post?.description || intro || config.author
   const url = standalone ? null : post ? post.url : base?.href
@@ -205,6 +225,7 @@ function layout(post, inner, inlineFont) {
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="${favicon('system')}" data-light="${favicon('light')}" data-dark="${favicon('dark')}">
 ${
   post
     ? `<script>{
