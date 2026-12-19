@@ -136,7 +136,9 @@ const script =
 const css =
   read('src/prose.css') +
   '\n' +
-  ['theme', 'motion', 'forest', 'scroll', 'discussion'].map((file) => read('src/' + file + '.css')).join('\n')
+  ['theme', 'motion', 'forest', 'scroll', 'discussion', 'reader-motion']
+    .map((file) => read('src/' + file + '.css'))
+    .join('\n')
 const activeFont = 'ubuntu'
 const counter = process.env.GOATCOUNTER_CODE || ''
 if (counter && !/^[a-z0-9][a-z0-9-]*$/.test(counter)) throw Error('Проверьте GOATCOUNTER_CODE')
@@ -171,7 +173,9 @@ write('dist/assets/site.css', assets.styles)
 write('dist/assets/reader.js', script)
 
 const metaTag = (name, s) =>
-  s ? `<meta ${name.startsWith('og:') ? 'property' : 'name'}="${esc(name)}" content="${esc(s)}">` : ''
+  s
+    ? `<meta ${name.startsWith('og:') || name.startsWith('article:') ? 'property' : 'name'}="${esc(name)}" content="${esc(s)}">`
+    : ''
 const intro = config.intro || ''
 const home = base ? '../../' : '../../index.html'
 const mark = read('src/devon-land.svg')
@@ -201,8 +205,19 @@ function layout(post, inner, inlineFont) {
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
+${
+  post
+    ? `<script>{
+  const ready = () => document.documentElement.classList.remove('typesetting')
+  document.documentElement.classList.add('typesetting')
+  document.addEventListener('DOMContentLoaded', () => { void document.body.offsetWidth; document.fonts.ready.then(ready, ready) })
+  setTimeout(ready, 5000)
+}</script>`
+    : ''
+}
 ${metaTag('description', description)}
 ${metaTag('author', config.author)}
+${metaTag('article:published_time', post?.meta.date)}
 ${metaTag('keywords', post?.meta.tags.join(', '))}
 ${metaTag('og:title', post?.title || title)}
 ${metaTag('og:site_name', config.name)}
@@ -239,17 +254,18 @@ function when(p) {
     day: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(date))
-  return `<time datetime="${date}">${esc(formatted)}</time>`
+  const label = p.locale.startsWith('ru') ? formatted.replace(/ г[.]$/u, ' года') : formatted
+  return `<time class="published" datetime="${date}">${esc(label)}</time>`
 }
 const duration = (p) => p.minutes + ' мин чтения'
-function picture(p, src) {
-  return `<img class="cover" style="view-transition-name:${previewId(p)}" src="${src}" alt="">`
+function picture(src) {
+  return `<img class="cover" src="${src}" alt="">`
 }
 function list(preview = false) {
   const rows = posts.map((p) => {
     const href = preview ? '#' + previewId(p) : './' + p.relative + (base ? '' : 'index.html')
-    return `<li><a class="entry" data-page="${previewId(p)}" href="${href}" lang="${p.locale}">
-      ${picture(p, preview ? p.data : './' + p.relative + p.meta.cover)}
+    return `<li><a class="entry" style="view-transition-name:${previewId(p)}" data-page="${previewId(p)}" href="${href}" lang="${p.locale}">
+      ${picture(preview ? p.data : './' + p.relative + p.meta.cover)}
       <div class="caption" style="view-transition-name:panel-${previewId(p)}"><small>${esc((p.meta.tags || []).join('  /  '))}</small>
       <h2 style="view-transition-name:title-${previewId(p)}">${esc(p.title)}</h2><p>${esc(p.description)}</p>
       <span><b style="view-transition-name:duration-${previewId(p)}">${duration(p)}</b> ${chevron}</span></div></a></li>`
@@ -278,15 +294,15 @@ function page(p, mode = 'site') {
         ? p.offlineBody
         : p.body
   return `<section class="story${preview ? ' preview' : ''}" id="${id}" ${lazy ? 'data-path="./' + p.relative + '"' : ''} lang="${p.locale}">
-  <header class="story-head">
-  ${picture(p, lazy ? './' + p.relative + p.meta.cover : mode === 'site' ? p.meta.cover : p.data)}
-  <div class="headline"><h1 style="view-transition-name:title-${previewId(p)}" id="${id}-title">${esc(p.title)}</h1><small><b style="view-transition-name:duration-${previewId(p)}">${duration(p)}</b>${date ? ' · ' + date : ''}${discuss(p, 'hero')}</small></div>
+  <header class="story-head" style="view-transition-name:${previewId(p)}">
+  ${picture(lazy ? './' + p.relative + p.meta.cover : mode === 'site' ? p.meta.cover : p.data)}
+  <div class="headline"><h1 style="view-transition-name:title-${previewId(p)}" id="${id}-title">${esc(p.title)}</h1><small><b style="view-transition-name:duration-${previewId(p)}">${duration(p)}</b>${discuss(p, 'hero')}</small></div>
   ${mode !== 'single' ? `<a href="${back}" class="back" title="Все статьи" aria-label="Все статьи">${backIcon}</a>` : ''}
   <a class="compact-brand" aria-label="dev.on.land" href="${back}" tabindex="-1">${mark}<span>dev.on.land</span></a>
   <div class="reading-line" aria-hidden="true"></div>
   </header>
 
-  ${lazy ? '<div class="prose" aria-busy="true">Загружаем статью…</div>' : `<article class="prose" id="${id}-body">${content}</article>`}
+  ${lazy ? '<div class="prose" aria-busy="true">Загружаем статью…</div>' : `<article class="prose" id="${id}-body">${date}${content}</article>`}
   ${p.discussion ? `<div class="end"><span class="end-marker">${p.locale.startsWith('ru') ? 'Конец статьи' : 'End of article'}</span>${discuss(p, 'after')}</div>` : ''}
   </section>`
 }

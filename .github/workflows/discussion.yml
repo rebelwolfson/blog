@@ -40,8 +40,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHANNEL: ${{ vars.TELEGRAM_CHANNEL }}
-          SITE_URL: https://rebelwolfson.github.io/blog/
-          IV_RHASH: ${{ vars.IV_RHASH }}
+          SITE_URL: https://devonland.blog/
+          IV_RHASH: ${{ vars.DEVONLAND_IV_RHASH }}
+          LEGACY_IV_RHASH: ${{ vars.IV_RHASH }}
           GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
   publish:
     needs: watch

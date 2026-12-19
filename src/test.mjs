@@ -36,6 +36,9 @@ for (const filename of sourceFiles) {
   const article = website.querySelector('article#post-body')
 
   test(filename + ' · весь текст доступен без JavaScript', () => {
+    const date = parse(read(path.join(path.dirname(filename), 'meta.yaml'))).date
+    assert.equal(article.querySelector('time.published')?.getAttribute('datetime'), date)
+    assert.equal(website.querySelector('meta[property="article:published_time"]')?.getAttribute('content'), date)
     assert.equal(website.documentElement.lang, locale)
     assert.equal(website.querySelector('h1#post-title').textContent, source.trim().split(/\r?\n/)[0].slice(2).trim())
     assert.ok(website.querySelector('meta[name=author]').getAttribute('content'))
@@ -155,11 +158,11 @@ test('dev.on.land · векторный знак, оглавление и неп
   for (const tile of page.querySelectorAll('.entry')) {
     const story = page.querySelector(tile.getAttribute('href'))
     for (const [from, to] of [
-      ['.cover', '.cover'],
+      ['.entry', '.story-head'],
       ['h2', 'h1'],
       ['b', 'b'],
     ]) {
-      const style = tile.querySelector(from).getAttribute('style')
+      const style = (tile.matches(from) ? tile : tile.querySelector(from)).getAttribute('style')
       assert.match(style, /view-transition-name:/)
       assert.equal(story.querySelector(to).getAttribute('style'), style)
     }
@@ -201,6 +204,19 @@ test('Ссылки и три состояния темы доступны на �
 
 import { catalog, match, poll, propose } from './telegram.mjs'
 import { validatePost } from './validate.mjs'
+test('Старые и новые ссылки Telegram проверяются по каноническому адресу', () => {
+  const base = 'https://devonland.blog/'
+  const url = base + 'ru/hello/'
+  const old = 'https://rebelwolfson.github.io/blog/ru/hello/'
+  const files = ['posts/hello/ru/index.md']
+  const links = catalog(base, 'fresh', files, 'legacy')
+  const iv = (url, rhash) => 'https://t.me/iv?' + new URLSearchParams({ url, rhash })
+  for (const address of [url, old, iv(old, 'legacy'), iv(url, 'fresh')]) {
+    assert.equal(match(event(address), channel, links)[0].url, url)
+  }
+  for (const address of [iv(old, 'fresh'), iv(url, 'legacy'), old + '?extra']) assert.ok(!links.has(address))
+  assert.equal(catalog(base, '', files, 'legacy').size, 3)
+})
 const channel = 'devonmyland'
 const articles = catalog('https://example.org/blog/', 'testHash', ['posts/hello/ru/index.md'])
 const [direct, instant] = [...articles.keys()]
