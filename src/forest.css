@@ -1,6 +1,7 @@
 :root {
   --forest: linear-gradient(112deg, #253f38 0%, #3c584d 49%, #63785b 100%);
   --moss: #cce2a8;
+  --brand-ink: #f7fbef;
   --bar: clamp(72px, 6.6vw, 92px);
   --gap: 10px;
   --prose-gap: 32px;
@@ -46,7 +47,7 @@
   .brand,
   [data-theme='dark'] .brand,
   .compact-brand {
-    --dl-ink: #f7fbef;
+    --dl-ink: var(--brand-ink);
     color: var(--dl-ink);
   }
   .brand {
@@ -160,11 +161,10 @@
     top: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
     z-index: 3;
     height: var(--mini);
     font-size: 20px;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.043em;
     font-weight: 700;
     opacity: var(--fold);
     pointer-events: none;
@@ -172,6 +172,9 @@
   .compact-brand svg {
     height: 27px;
     width: auto;
+  }
+  .compact-brand > span {
+    margin-inline-start: 8px;
   }
   .compact-brand.available {
     pointer-events: auto;
@@ -181,7 +184,7 @@
     height: 22px;
     width: 1px;
     background: #ffffff54;
-    margin-inline: 12px;
+    margin-inline: 16px;
   }
   .headline {
     flex: 1;
@@ -352,9 +355,6 @@
   .masthead.shell {
     padding-inline: var(--gutter);
   }
-  .compact-brand {
-    gap: 6px;
-  }
   .compact-brand span {
     display: none;
   }
@@ -362,8 +362,7 @@
     height: var(--control);
   }
   .compact-brand:after {
-    margin: 0 8px 0 2px;
-    height: 22px;
+    margin-inline: 8px;
   }
   .story-head .back,
   .masthead .theme {

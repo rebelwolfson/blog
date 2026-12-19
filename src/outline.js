@@ -40,6 +40,8 @@
       return a
     })
     story.querySelector('.story-head').after(wrap)
+    const brand = story.querySelector('.compact-brand')
+    const wordmark = brand.querySelector('span')
     data.set(story, {
       story,
       heads,
@@ -47,7 +49,8 @@
       nav,
       title,
       head: story.querySelector('.story-head'),
-      brand: story.querySelector('.compact-brand'),
+      brand,
+      wordmark,
       duration: story.querySelector('.headline small'),
       index: -1,
     })
@@ -102,32 +105,31 @@
     const css = getComputedStyle(mast)
     d.height = parseFloat(css.height)
     d.bar = d.height + parseFloat(css.marginBottom)
-    d.mini = d.brand.getBoundingClientRect().height
+    const titleSize = parseFloat(getComputedStyle(d.title).fontSize)
+    const brandBox = d.brand.getBoundingClientRect()
+    d.mini = brandBox.height
     d.rim = (d.mini - (d.head.querySelector('.back')?.offsetWidth || parseFloat(css.getPropertyValue('--control')))) / 2
     d.pad = parseFloat(getComputedStyle(d.head).paddingLeft)
-    d.shift = d.brand.offsetWidth
+    d.shift = brandBox.width
     d.restPad = parseFloat(css.paddingLeft)
     // Keep collapse and pause unchanged. The push now spans 18 units instead of 9.
     d.unit = (d.bar + 160 - d.height) / 15
     d.travel = 34 * d.unit
     for (const node of [mast, d.head, d.nav]) node.style.setProperty('--travel', d.travel + 'px')
-    d.middleScale = Math.min(
-      1,
-      parseFloat(getComputedStyle(mast.querySelector('.brand')).fontSize) /
-        parseFloat(getComputedStyle(d.title).fontSize),
-    )
-    d.rise = d.mini / 2 - d.title.offsetTop - d.title.offsetHeight / 2 - d.title.parentElement.offsetTop
+    d.middleScale = Math.min(1, parseFloat(getComputedStyle(mast.querySelector('.brand')).fontSize) / titleSize)
+    const titleCenter = d.title.parentElement.offsetTop + d.title.offsetTop + d.title.offsetHeight / 2
+    d.middleRise = d.height / 2 - titleCenter
+    const hasLabel = d.wordmark.offsetHeight > 0
+    const compactSize = hasLabel ? parseFloat(getComputedStyle(d.wordmark).fontSize) : 18
     d.ratio = Math.min(
       d.middleScale,
-      1,
-      (getComputedStyle(d.brand.querySelector('span')).display === 'none' ? 18 : 22) /
-        parseFloat(getComputedStyle(d.title).fontSize),
+      compactSize / titleSize,
       (d.title.parentElement.clientWidth - d.shift + 2 * (d.pad - d.rim)) / Math.max(1, d.title.offsetWidth),
     )
+    d.rise = d.mini / 2 - titleCenter
     d.total = Math.max(1, root.scrollHeight - innerHeight)
     d.visible = d.nav.clientWidth > 0
     d.positions = d.heads.map((h) => h.getBoundingClientRect().top + scrollY)
-    d.middleRise = d.rise + (d.height - d.mini) / 2
     d.head.style.setProperty('--rest-pad', d.restPad + 'px')
     d.head.style.setProperty('--middle-scale', d.middleScale)
     d.head.style.setProperty('--middle-rise', d.middleRise + 'px')
