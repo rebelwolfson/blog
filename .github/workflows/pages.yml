@@ -12,8 +12,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      SITE_URL: https://rebelwolfson.github.io/blog/
-      IV_RHASH: ${{ vars.IV_RHASH }}
+      SITE_URL: https://devonland.blog/
+      IV_RHASH: ${{ vars.DEVONLAND_IV_RHASH }}
       GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
     steps:
       - uses: actions/checkout@v5

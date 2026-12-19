@@ -75,7 +75,36 @@
       pending.delete(page)
     }
   }
+  const warm = Promise.allSettled(
+    ['300 16px Ubuntu', '400 16px Ubuntu', '700 16px Ubuntu', '400 16px "Ubuntu Mono"', '700 16px "Ubuntu Mono"'].map(
+      (font) => document.fonts.load(font, 'Aa Яя 123'),
+    ),
+  )
+  let revealID = 0
+  async function reveal(page) {
+    const id = ++revealID
+    await warm
+    if (page.querySelector('.prose[aria-busy]')) return
+    const body = page.querySelector('.prose')
+    void body.offsetWidth
+    await document.fonts.ready
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    if (id !== revealID || flight || requested() !== page || !page.classList.contains('active')) return
+    page.classList.remove('preparing')
+    if (motion.matches)
+      for (const el of page.querySelectorAll('.prose,.end,.rail'))
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 235, easing: 'ease-out' })
+  }
+  document.addEventListener('loadedstory', (e) => {
+    if (!flight && e.detail.classList.contains('active')) reveal(e.detail)
+  })
   function show(page) {
+    ++revealID
+    if (page) {
+      page.classList.add('preparing')
+      reveal(page)
+    }
+
     for (const p of pages) p.classList.toggle('active', p === page)
     if (page) updateImage(page.querySelector('.story-head'))
     else feed.querySelectorAll('.entry').forEach(updateImage)
@@ -116,7 +145,132 @@
       if (rev === serial && flight === current) finish()
     })
   }
+  let returning
+  function collapse(page, tile) {
+    const rect = (node) => node.getBoundingClientRect()
+    const head = page.querySelector('.story-head'),
+      mast = document.querySelector('.masthead')
+    const from = rect(head),
+      title = rect(head.querySelector('h1')),
+      bar = rect(mast)
+    const source = rect(head.querySelector('img'))
+    const bottom = rect(head.querySelector('.reading-line')).bottom
+    const shade = getComputedStyle(head, '::before').backgroundImage
+    const tint = getComputedStyle(head, '::after')
+    const overlay = tint.backgroundImage,
+      strength = tint.opacity
+    const copy = head.cloneNode(true)
+    copy.querySelector('img').remove()
+    copy.querySelector('h1').removeAttribute('id')
+    copy.querySelector('h1').style.visibility = 'hidden'
+    for (const sel of ['.compact-brand', '.back', '.headline small', '.reading-line']) {
+      const original = head.querySelector(sel),
+        node = copy.querySelector(sel)
+      const cs = getComputedStyle(original)
+      node.style.transform = cs.transform
+      node.style.opacity = cs.opacity
+    }
+    const progress = getComputedStyle(head.querySelector('.reading-line'), '::after').transform
+    if (progress.startsWith('matrix')) copy.style.setProperty('--read', new DOMMatrix(progress).a)
+    const layer = document.createElement('div')
+    layer.className = 'return-layer'
+    layer.inert = true
+    const cover = tile.querySelector('img')
+    const img = cover.cloneNode()
+    img.removeAttribute('style')
+    img.removeAttribute('class')
+    const gradient = document.createElement('div'),
+      veil = gradient.cloneNode()
+    gradient.className = veil.className = 'shade'
+    gradient.style.background = shade
+    veil.style.background = overlay
+    veil.style.opacity = strength
+    const text = rect(page.querySelector('.prose'))
+    page.style.setProperty('--text-top', text.top + 'px')
+    page.style.setProperty('--text-x', text.left + 'px')
+    page.style.setProperty('--text-width', text.width + 'px')
+    page.style.setProperty('--reader-top', bottom + 'px')
+    if (page.querySelector('.end')) page.style.setProperty('--end-top', rect(page.querySelector('.end')).top + 'px')
+    tile.classList.add('landing')
+    main.classList.add('returning')
+    show(null)
+    page.inert = true
+    page.classList.add('departing')
+    const fade = page.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 170, fill: 'both', easing: 'ease-out' })
+    const to = rect(tile),
+      caption = tile.querySelector('.caption'),
+      box = rect(caption),
+      end = rect(caption.querySelector('h2'))
+    const panel = caption.cloneNode(true)
+    const position = (node, r) =>
+      Object.assign(node.style, {
+        left: r.left + 'px',
+        top: r.top + 'px',
+        width: r.width + 'px',
+        height: r.height + 'px',
+      })
+    position(panel, box)
+    position(copy, from)
+    layer.append(img, gradient, veil, copy, panel)
+    document.body.append(layer)
+    const w = layer.clientWidth,
+      h = layer.clientHeight
+    const clip = (r, b) => 'inset(' + r.top + 'px ' + (w - r.right) + 'px ' + (h - b) + 'px ' + r.left + 'px)'
+    const timing = { duration: 690, easing: 'cubic-bezier(.44,0,.18,1)', fill: 'both' }
+    const move = (node, frames, opts) => node.animate(frames, { ...timing, ...opts })
+    const anim = move(layer, [{ clipPath: clip(from, bottom) }, { clipPath: clip(to, to.bottom) }])
+    move(img, [
+      {
+        transform:
+          'translate(' + source.left + 'px,' + source.top + 'px) scale(' + source.width / cover.naturalWidth + ')',
+        filter: 'grayscale(0) sepia(0)',
+      },
+      { transform: fit(cover, to, to.left, to.top), filter: 'grayscale(1) sepia(.65)' },
+    ])
+    for (const node of [gradient, veil, copy])
+      move(node, [{ opacity: getComputedStyle(node).opacity }, { opacity: 0 }], { duration: node === copy ? 175 : 390 })
+    const dy = bar.top - rect(mast).top
+    const slide = move(mast, [{ transform: 'translateY(' + dy + 'px)' }, { transform: 'translateY(0px)' }])
+    const label = panel.querySelector('h2')
+    move(label, [
+      {
+        transform:
+          'translate(' +
+          (title.left - end.left) +
+          'px,' +
+          (title.top - end.top) +
+          'px) scale(' +
+          title.width / end.width +
+          ',' +
+          title.height / end.height +
+          ')',
+      },
+      { transform: 'translate(0px,0px) scale(1,1)' },
+    ])
+    move(panel, [{ backgroundColor: 'transparent' }, { backgroundColor: getComputedStyle(caption).backgroundColor }], {
+      delay: 270,
+      duration: 320,
+    })
+    for (const node of panel.children)
+      if (node !== label) move(node, [{ opacity: 0 }, { opacity: 1 }], { delay: 375, duration: 290 })
+    const done = () => {
+      if (returning !== done) return
+      returning = null
+      slide.cancel()
+      page.classList.remove('departing')
+      page.inert = false
+      fade.cancel()
+      layer.remove()
+      tile.classList.remove('landing')
+      main.classList.remove('returning')
+      tile.focus({ preventScroll: true })
+    }
+    returning = done
+    anim.finished.then(done, done)
+  }
   async function change() {
+    returning?.()
+
     const target = requested()
     load(target)
     if (flight) {
@@ -133,11 +287,8 @@
     const page = target || previous
     const tile = feed.querySelector('[data-page="' + page.id + '"]')
     if (!previous) listY = scrollY
-    if (previous && scrollY > 0 && !target && motion.matches && document.startViewTransition) {
-      const hide = () => show(null)
-      document.startViewTransition(hide)
-      return
-    }
+    if (previous && scrollY > 0 && !target && motion.matches && tile?.querySelector('img').naturalWidth)
+      return collapse(page, tile)
     if (!motion.matches || !tile || (target && previous) || scrollY > innerHeight * 0.65 || listY > innerHeight * 0.65)
       return show(target)
     if (previous && scrollY > 0) scrollTo(0, 0)
@@ -145,7 +296,7 @@
     const img = tile.querySelector('.cover')
     try {
       if (!img.complete || !img.naturalWidth) await img.decode()
-      if (document.fonts.status === 'loading') await document.fonts.ready
+      await document.fonts.load('700 18px Ubuntu', tile.textContent)
     } catch {
       if (ticket === serial) show(target)
       return
@@ -206,7 +357,10 @@
   }
   show(requested())
   addEventListener('popstate', change)
-  addEventListener('resize', finish)
+  addEventListener('resize', () => {
+    returning?.()
+    finish()
+  })
   motion.addEventListener('change', finish)
   document.addEventListener('click', (e) => {
     if (online) {

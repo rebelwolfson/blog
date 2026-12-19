@@ -1,6 +1,6 @@
 # dev.on.land
 
-Статика для GitHub Pages и автономный HTML. Node.js 24, `npm ci`, затем `npm run check`. Для проверки сайта с переходами запустите `SITE_URL=https://rebelwolfson.github.io/blog/ npm run check` и `python3 -m http.server -d dist`. Открывайте локальный адрес сервера. Для работы без сервера есть `out/devlog.html`.
+Статика для GitHub Pages и автономный HTML. Node.js 24, `npm ci`, затем `npm run check`. Для проверки сайта с переходами запустите `SITE_URL=https://devonland.blog/ npm run check` и `python3 -m http.server -d dist`. Открывайте локальный адрес сервера. Для работы без сервера есть `out/devlog.html`.
 
 ## Новая статья
 
@@ -28,7 +28,9 @@ tags: [React, Tailwind CSS, Vite]
 
 В Settings → Pages выберите GitHub Actions. Workflow Blog запускает проверку на PR и собирает все статьи из исходников. При изменении main он публикует dist, затем проверяет HTML, стили, скрипт и обложки по HTTP. У каждой статьи есть самостоятельная страница с текстом для прямого входа, роботов и Telegram. На главной есть карточки и заготовки шапок. Во время открытия браузер загружает страницу выбранной статьи и строит оглавление. Если запрос не удался, работает обычная навигация.
 
-В артефакте preview откройте `posts/<slug>/<locale>/manifest.yaml`. Для поста в Telegram вручную скопируйте значение url целиком, включая конечный слеш. После проверки шаблона `instant-view.txt` в редакторе Telegram можно задать переменную репозитория IV_RHASH и использовать значение instant_view после пересборки. До этого доступен обычный URL. Для аналитики опционально задайте GOATCOUNTER_CODE. При смене домена обновите SITE_URL в обоих workflow.
+В артефакте preview откройте `posts/<slug>/<locale>/manifest.yaml`. Для поста в Telegram вручную скопируйте значение url целиком, включая конечный слеш. Проверьте [статью](https://devonland.blog/ru/happy-leaving/) с шаблоном `instant-view.txt` в [редакторе Telegram](https://instantview.telegram.org/). Из полученной ссылки скопируйте только значение `rhash` в переменную репозитория `DEVONLAND_IV_RHASH`. После пересборки используйте `instant_view`. До этого доступен обычный URL. Для аналитики опционально задайте GOATCOUNTER_CODE. Старую переменную `IV_RHASH` сохраните для ссылок с rebelwolfson.github.io/blog/. Бот сверяет каждый адрес со своим хешем и проверяет публикацию по новому адресу.
+
+Дата публикации задаётся в `meta.yaml` полем `date: 2026-12-17` и отображается перед текстом статьи.
 
 ## Обсуждение в Telegram
 

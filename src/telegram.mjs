@@ -61,15 +61,21 @@ export async function previewBatch(batch, channel, articles, handle, log = conso
   log('Matches:', unique.size)
 }
 
-export function catalog(base, hash, files) {
+export function catalog(base, hash, files, legacyHash) {
   const map = new Map()
   for (const file of files) {
     const [, slug, locale] = file.split('/')
     if (!/^[a-z0-9-]+$/.test(slug) || !/^([a-z]{2})(-[A-Z]{2})?$/.test(locale)) throw Error('Invalid article path')
     const url = new URL(locale + '/' + slug + '/', base).href
     const item = { url, slug, locale, path: file.replace(/index\.md$/, 'manifest.yaml') }
-    map.set(url, item)
-    if (hash) map.set('https://t.me/iv?' + new URLSearchParams({ url, rhash: hash }), item)
+    function register(address, rhash) {
+      map.set(address, item)
+      if (rhash) map.set('https://t.me/iv?' + new URLSearchParams({ url: address, rhash }), item)
+    }
+    register(url, hash)
+    if (new URL(base).href === 'https://devonland.blog/') {
+      register('https://rebelwolfson.github.io/blog/' + locale + '/' + slug + '/', legacyHash)
+    }
   }
   return map
 }
@@ -148,6 +154,7 @@ export async function main(env, files) {
     base,
     env.IV_RHASH,
     files ?? globSync('posts/*/*/index.md').filter((f) => !existsSync(f.replace(/index\.md$/, 'manifest.yaml'))),
+    env.LEGACY_IV_RHASH,
   )
   async function telegram(method, params = {}) {
     const response = await fetch('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/' + method, {
