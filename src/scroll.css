@@ -129,6 +129,8 @@
     transform: translate(calc(var(--rest-pad) - var(--pad)), var(--middle-rise)) scale(var(--middle-scale));
   }
   to {
+    color: var(--brand-ink);
+    text-shadow: none;
     transform: translate(calc(var(--rim) - var(--pad) + var(--indent-width)), var(--rise)) scale(var(--ratio));
   }
 }
@@ -338,5 +340,12 @@
   .running .story-head::after,
   .running .reading-line::after {
     animation: none !important;
+  }
+}
+
+@media screen {
+  .running main:not(.journey) .story-head:has(.compact-brand.available) .headline h1 {
+    color: var(--brand-ink);
+    text-shadow: none;
   }
 }

@@ -1,6 +1,7 @@
 :root {
   --forest: linear-gradient(112deg, #253f38 0%, #3c584d 49%, #63785b 100%);
   --moss: #cce2a8;
+  --brand-ink: #f7fbef;
   --bar: clamp(72px, 6.6vw, 92px);
   --gap: 10px;
   --prose-gap: 32px;
@@ -46,7 +47,7 @@
   .brand,
   [data-theme='dark'] .brand,
   .compact-brand {
-    --dl-ink: #f7fbef;
+    --dl-ink: var(--brand-ink);
     color: var(--dl-ink);
   }
   .brand {
@@ -164,7 +165,7 @@
     z-index: 3;
     height: var(--mini);
     font-size: 20px;
-    letter-spacing: -0.05em;
+    letter-spacing: -0.043em;
     font-weight: 700;
     opacity: var(--fold);
     pointer-events: none;

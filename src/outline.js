@@ -102,7 +102,11 @@
     const css = getComputedStyle(mast)
     d.height = parseFloat(css.height)
     d.bar = d.height + parseFloat(css.marginBottom)
-    d.mini = d.brand.getBoundingClientRect().height
+    const brandBox = d.brand.getBoundingClientRect()
+    const wordmark = d.brand.querySelector('span')
+    const labelBox = wordmark.getBoundingClientRect()
+    const titleSize = parseFloat(getComputedStyle(d.title).fontSize)
+    d.mini = brandBox.height
     d.rim = (d.mini - (d.head.querySelector('.back')?.offsetWidth || parseFloat(css.getPropertyValue('--control')))) / 2
     d.pad = parseFloat(getComputedStyle(d.head).paddingLeft)
     d.shift = d.brand.offsetWidth
@@ -111,23 +115,21 @@
     d.unit = (d.bar + 160 - d.height) / 15
     d.travel = 34 * d.unit
     for (const node of [mast, d.head, d.nav]) node.style.setProperty('--travel', d.travel + 'px')
-    d.middleScale = Math.min(
-      1,
-      parseFloat(getComputedStyle(mast.querySelector('.brand')).fontSize) /
-        parseFloat(getComputedStyle(d.title).fontSize),
-    )
-    d.rise = d.mini / 2 - d.title.offsetTop - d.title.offsetHeight / 2 - d.title.parentElement.offsetTop
+    d.middleScale = Math.min(1, parseFloat(getComputedStyle(mast.querySelector('.brand')).fontSize) / titleSize)
+    const titleCenter = d.title.parentElement.offsetTop + d.title.offsetTop + d.title.offsetHeight / 2
+    d.middleRise = d.height / 2 - titleCenter
+    // Measure both boxes in the same frame so the sliding brand's translation cancels out.
+    const labelCenter = labelBox.height ? labelBox.top - brandBox.top + labelBox.height / 2 : d.mini / 2
+    d.rise = labelCenter - titleCenter
+    const compactSize = labelBox.height ? parseFloat(getComputedStyle(wordmark).fontSize) : 18
     d.ratio = Math.min(
       d.middleScale,
-      1,
-      (getComputedStyle(d.brand.querySelector('span')).display === 'none' ? 18 : 22) /
-        parseFloat(getComputedStyle(d.title).fontSize),
+      compactSize / titleSize,
       (d.title.parentElement.clientWidth - d.shift + 2 * (d.pad - d.rim)) / Math.max(1, d.title.offsetWidth),
     )
     d.total = Math.max(1, root.scrollHeight - innerHeight)
     d.visible = d.nav.clientWidth > 0
     d.positions = d.heads.map((h) => h.getBoundingClientRect().top + scrollY)
-    d.middleRise = d.rise + (d.height - d.mini) / 2
     d.head.style.setProperty('--rest-pad', d.restPad + 'px')
     d.head.style.setProperty('--middle-scale', d.middleScale)
     d.head.style.setProperty('--middle-rise', d.middleRise + 'px')
