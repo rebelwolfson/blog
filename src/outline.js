@@ -106,10 +106,11 @@
     d.height = parseFloat(css.height)
     d.bar = d.height + parseFloat(css.marginBottom)
     const titleSize = parseFloat(getComputedStyle(d.title).fontSize)
-    d.mini = d.brand.getBoundingClientRect().height
+    const brandBox = d.brand.getBoundingClientRect()
+    d.mini = brandBox.height
     d.rim = (d.mini - (d.head.querySelector('.back')?.offsetWidth || parseFloat(css.getPropertyValue('--control')))) / 2
     d.pad = parseFloat(getComputedStyle(d.head).paddingLeft)
-    d.shift = d.brand.offsetWidth
+    d.shift = brandBox.width
     d.restPad = parseFloat(css.paddingLeft)
     // Keep collapse and pause unchanged. The push now spans 18 units instead of 9.
     d.unit = (d.bar + 160 - d.height) / 15

@@ -161,7 +161,6 @@
     top: 0;
     display: flex;
     align-items: center;
-    gap: 8px;
     z-index: 3;
     height: var(--mini);
     font-size: 20px;
@@ -174,6 +173,9 @@
     height: 27px;
     width: auto;
   }
+  .compact-brand > span {
+    margin-inline-start: 8px;
+  }
   .compact-brand.available {
     pointer-events: auto;
   }
@@ -182,7 +184,7 @@
     height: 22px;
     width: 1px;
     background: #ffffff54;
-    margin-inline: 12px;
+    margin-inline: 16px;
   }
   .headline {
     flex: 1;
@@ -353,9 +355,6 @@
   .masthead.shell {
     padding-inline: var(--gutter);
   }
-  .compact-brand {
-    gap: 6px;
-  }
   .compact-brand span {
     display: none;
   }
@@ -363,8 +362,7 @@
     height: var(--control);
   }
   .compact-brand:after {
-    margin: 0 8px 0 2px;
-    height: 22px;
+    margin-inline: 8px;
   }
   .story-head .back,
   .masthead .theme {
