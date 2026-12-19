@@ -12,13 +12,6 @@
     jumping = false,
     stop
   const observer = new ResizeObserver(() => measure())
-  // The bottom of an empty inline block sits on the text baseline.
-  function baseline(element) {
-    const marker = document.createElement('span')
-    marker.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline'
-    element.append(marker)
-    return marker
-  }
   function prepare(story) {
     story.querySelector('.rail')?.remove()
     const title = story.querySelector('h1')
@@ -49,7 +42,6 @@
     story.querySelector('.story-head').after(wrap)
     const brand = story.querySelector('.compact-brand')
     const wordmark = brand.querySelector('span')
-    const markers = data.get(story)?.markers ?? { title: baseline(title), label: baseline(wordmark) }
     data.set(story, {
       story,
       heads,
@@ -59,7 +51,6 @@
       head: story.querySelector('.story-head'),
       brand,
       wordmark,
-      markers,
       duration: story.querySelector('.headline small'),
       index: -1,
     })
@@ -114,10 +105,8 @@
     const css = getComputedStyle(mast)
     d.height = parseFloat(css.height)
     d.bar = d.height + parseFloat(css.marginBottom)
-    const brandBox = d.brand.getBoundingClientRect()
-    const label = d.markers.label.getBoundingClientRect()
     const titleSize = parseFloat(getComputedStyle(d.title).fontSize)
-    d.mini = brandBox.height
+    d.mini = d.brand.getBoundingClientRect().height
     d.rim = (d.mini - (d.head.querySelector('.back')?.offsetWidth || parseFloat(css.getPropertyValue('--control')))) / 2
     d.pad = parseFloat(getComputedStyle(d.head).paddingLeft)
     d.shift = d.brand.offsetWidth
@@ -137,16 +126,6 @@
       (d.title.parentElement.clientWidth - d.shift + 2 * (d.pad - d.rim)) / Math.max(1, d.title.offsetWidth),
     )
     d.rise = d.mini / 2 - titleCenter
-    if (hasLabel && d.title.offsetHeight < titleSize * 1.5) {
-      // Undo the current title transform before projecting its baseline at the final scale.
-      const box = d.title.getBoundingClientRect()
-      const center = box.top + box.height / 2
-      const transform = getComputedStyle(d.title).transform
-      const matrix = new DOMMatrix(transform === 'none' ? undefined : transform)
-      const restCenter = center - matrix.f - d.head.getBoundingClientRect().top
-      const baselineOffset = (d.markers.title.getBoundingClientRect().top - center) / matrix.d
-      d.rise = label.top - brandBox.top - restCenter - baselineOffset * d.ratio
-    }
     d.total = Math.max(1, root.scrollHeight - innerHeight)
     d.visible = d.nav.clientWidth > 0
     d.positions = d.heads.map((h) => h.getBoundingClientRect().top + scrollY)

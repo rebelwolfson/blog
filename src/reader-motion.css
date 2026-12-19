@@ -16,10 +16,9 @@
   :is(.brand, .compact-brand) > span {
     display: block;
     line-height: 1;
-    transform: translateY(0.195em);
   }
-  .compact-brand > span {
-    transform: translateY(0.245em);
+  .brand > span {
+    transform: translateY(0.195em);
   }
   @media (max-width: 720px) {
     .compact-brand > span {
